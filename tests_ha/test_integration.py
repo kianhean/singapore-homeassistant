@@ -559,7 +559,7 @@ async def test_beach_water_quality(
     assert changi is not None
     assert changi.state == "normal"
     assert changi.attributes["device_class"] == "enum"
-    assert changi.attributes["week_start"] == "2026-11-09"
+    assert changi.attributes["week_start"] == "2026-11-23"
     assert changi.attributes["advisory"] == "Safe to Enter the Water"
     assert len(changi.attributes["areas"]) == 2
     assert hass.states.get("sensor.beaches_sentosa") is not None

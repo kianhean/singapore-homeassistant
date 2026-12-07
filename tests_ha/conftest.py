@@ -23,6 +23,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
 )
 
 from custom_components.singapore import datagov
+from custom_components.singapore.beach_coordinator import BEACH_PAGE_URL
 from custom_components.singapore.capitaland_coordinator import (
     CAPITALAND_API_URL,
     CAPITALAND_PAGE_URL,
@@ -695,8 +696,8 @@ def mock_sources(aioclient_mock: AiohttpClientMocker) -> AiohttpClientMocker:
     )
     fixtures = Path(__file__).parents[1] / "tests" / "fixtures"
     aioclient_mock.get(
-        re.compile(r"^https://www\.nea\.gov\.sg/api/BeachWaterQuality/GetNeaData/\d+$"),
-        text=(fixtures / "nea_beach_water_quality.json").read_text(),
+        BEACH_PAGE_URL,
+        text=(fixtures / "nea_beach_water_quality.html").read_text(),
     )
     aioclient_mock.get(CALTEX_URL, text=(fixtures / "caltex_home.html").read_text())
     aioclient_mock.get(SPC_URL, text=(fixtures / "spc_pump_price.html").read_text())

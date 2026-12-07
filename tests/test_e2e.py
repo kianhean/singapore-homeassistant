@@ -715,15 +715,21 @@ def test_e2e_pump_prices_fetch_and_parse():
 
 
 def test_e2e_beach_water_quality_fetch_and_parse():
-    """NEA's beach API answers and every area maps to a known beach."""
+    """NEA's beach page embeds its records and every area maps to a known beach."""
     from custom_components.singapore.beach_coordinator import (
         BEACHES,
         BeachWaterQualityCoordinator,
     )
 
     async def _fetch():
+        hass = MagicMock()
+
+        async def _executor(func, *args):
+            return func(*args)
+
+        hass.async_add_executor_job = _executor
         async with aiohttp.ClientSession(trust_env=True) as session:
-            coordinator = BeachWaterQualityCoordinator(MagicMock())
+            coordinator = BeachWaterQualityCoordinator(hass)
             with patch(
                 "custom_components.singapore.beach_coordinator.async_get_clientsession",
                 return_value=session,

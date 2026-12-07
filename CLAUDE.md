@@ -98,7 +98,7 @@ tests/
 ├── test_mall_carpark_coordinator.py # DataMall carpark rows, name/ID matching, nearest, paging, sensors
 ├── test_prayer_coordinator.py   # MUIS rows (12-hour pre-2026, 24-hour), next prayer, timer, sensors
 ├── test_pump_coordinator.py     # Caltex/SPC/Shell parsers (tests/fixtures: real trimmed pages + sheet), fallback
-├── test_beach_coordinator.py    # NEA beach API (tests/fixtures/nea_beach_water_quality.json), worst band, sensors
+├── test_beach_coordinator.py    # NEA beach page RSC (tests/fixtures/nea_beach_water_quality.html), worst band, sensors
 ├── test_sp_account.py           # SP account coordinator, sensors, flow helpers, reload listener
 ├── test_sp_account_insights.py  # Derived SP sensors, account calendar, peer (similar homes) statistics
 ├── sp_account/                  # Vendored upstream client/mapper/history tests + recorded fixtures
@@ -865,14 +865,19 @@ original's metadata names a Shell employee).
 
 ## How the Beach Water Quality Coordinator Works
 
-`beach_coordinator.py` GETs `https://www.nea.gov.sg/api/BeachWaterQuality/GetNeaData/<ts>`
-(`ts` = Unix seconds floored to 5 min, the page's cache buster; 400 without it) every **6 hours**.
-`data[]` = last three weeks, newest first (`Week` "dd/mm/yyyy - dd/mm/yyyy", `Areas[]` with
-`Area`, `Description` (HTML entities), `Banding` `1`/`2`/`3`/`Advisory`, or `Grey` = no result);
+`beach_coordinator.py` GETs NEA's beach page (`BEACH_PAGE_URL`) every **6 hours**. Since NEA's
+December 2026 redesign (Next.js; the old `/api/BeachWaterQuality/GetNeaData/<ts>` answers 404) the
+map's data is only in the page's React Server Components stream (`self.__next_f.push([1, "..."])`
+scripts): a `"records":[...]` array of 19 areas (`title`, `description`, `theme: beach_quality`,
+`weeklyStatus[{date_start, date_end, band}]` newest first, `beachAdvisory[{bandKey, advisoryHeader,
+advisoryDescription}]` on the first record (later ones hold `$ref` strings), `geometry` GeoJSON
+`[lng, lat]`). `page_payload()` (run in the executor) rebuilds the old API shape: `data[]` = last
+three weeks, newest first (`Week` "dd/mm/yyyy - dd/mm/yyyy", `Areas[]` with `Area`, `Description`,
+`Banding` `1`/`2`/`3`/`Advisory`, empty or `Grey` = no result); no records raises `UpdateFailed`.
 `areas[]` = outline points; `banding` = advisory header/text per band. The 19 areas map to 7
 beaches via `BEACHES` patterns (Sentosa = Siloso/Palawan/Tanjong); each beach's state is its
 worst area (`BAND_OPTIONS` normal < elevated < high < advisory), centre = mean of its points.
-On by default (official NEA, one small request); sensors (`beach_water_quality`, name `{beach}`,
+On by default (official NEA, one page every 6 h); sensors (`beach_water_quality`, name `{beach}`,
 unique id `{entry_id}_beach_<key>` → `sensor.beaches_east_coast`) added as beaches appear.
 
 ## How the Rain Radar Coordinator Works
