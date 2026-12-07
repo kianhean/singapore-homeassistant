@@ -402,7 +402,7 @@ def test_e2e_rain_radar_nea_basemaps():
                 response.raise_for_status()
                 return await response.read()
 
-    expected = {"70km": (853, 479), "240km": (853, 853)}
+    expected = {"70km": (853, 479), "240km": (853, 853), "480km": (853, 853)}
     for radar_range, spec in BASEMAPS.items():
         try:
             body = asyncio.run(_get_bytes(spec.url))
@@ -787,6 +787,10 @@ def test_e2e_beach_water_quality_fetch_and_parse():
     except UpdateFailed as err:
         if isinstance(err.__cause__, (aiohttp.ClientError, TimeoutError)):
             pytest.skip(f"Skipping e2e due to network error: {err}")
+        # NEA's CloudFront WAF answers datacenter IPs (GitHub Actions) with a
+        # 202 bot challenge instead of the page; home connections get a 200.
+        if "HTTP 202" in str(err):
+            pytest.skip(f"Skipping e2e: NEA served a bot challenge ({err})")
         raise
     assert set(data.beaches) == set(BEACHES)
     assert data.week_start is not None
