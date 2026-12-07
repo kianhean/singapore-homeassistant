@@ -44,6 +44,7 @@ custom_components/singapore/
 ├── beach_coordinator.py    # BeachWaterQualityCoordinator: NEA weekly beach Enterococcus bands
 ├── radar_coordinator.py    # RadarCoordinator: NEA rain radar PNGs (70/240/480 km)
 ├── radar_image.py          # Pure-Pillow compositing of radar onto NEA base maps (BASEMAPS) + GIF loops
+├── basemaps/               # Bundled copies of the radar base maps (fallback when weather.gov.sg fails)
 ├── sp_account_coordinator.py # SpAccountCoordinator: one per SP e-account subentry (usage, bills, stats)
 ├── sp_account_sensor.py    # SP e-account sensors built from mapper SensorSpecs (added dynamically)
 ├── sp_account_insights.py  # Derived SP sensors (always-on, yesterday, costs, projection, vs similar
@@ -924,19 +925,21 @@ raises `UpdateFailed` (parse errors propagate). `SingaporeRainRadarCamera` (`cam
 used), not URL, because the URL is re-signed on every poll.
 
 The radar PNGs are transparent overlays with no map. `radar_image.py` (Pillow only, no HA
-imports, so `docs/mockups/fetch_radar.py` loads it by path) draws 70 km and 240 km on the base
-maps NEA's rain-areas page used (`base-853.png`, 853 × 479; `240km-v2.jpg`, 853 × 853). NEA's
+imports, so `docs/mockups/fetch_radar.py` loads it by path) draws every range on a base map:
+70 km and 240 km on the ones NEA's rain-areas page used (`base-853.png`, 853 × 479;
+`240km-v2.jpg`, 853 × 853), 480 km on MSS's `480km-v2.jpg` (853 × 853). NEA's
 copies 404 since its December 2026 redesign; the identical files (checked against our earlier
 composites: every differing pixel is rain) are on weather.gov.sg (`BASEMAP_URL`,
-`wp-content/themes/wiptheme/assets/img/`, which also has an unaligned `480km-v2.jpg`),
-replicating that page: both images at the same width,
+`wp-content/themes/wiptheme/assets/img/`), replicating that page: both images at the same width,
 top-left aligned. The crop boxes in `BASEMAPS` were found by matching NEA's own overlays to
 data.gov.sg's image of the same capture (pixel-exact): NEA's 240 km overlay *is* the full
-480 × 480 image; its 70 km overlay is the crop `(83, 193, 300, 313)`. NEA has no 480 km map, so
-that camera serves the bare PNG and is disabled by default
-(`_attr_entity_registry_enabled_default` is False when a range has no `BASEMAPS` entry). Base maps are fetched at runtime (once, retried after
-`BASEMAP_RETRY_SECONDS` on failure) rather than bundled, because they are NEA/MSS website assets,
-not open data. Composited output is JPEG (`content_type` is set per image). Pillow is a Home
+480 × 480 image; its 70 km overlay is the crop `(83, 193, 300, 313)`; MSS's 480 km overlay is
+the full data.gov.sg 480 km image too (checked pixel-identical for one capture). A range without
+a `BASEMAPS` entry would serve the bare PNG and be disabled by default
+(`_attr_entity_registry_enabled_default`). Base maps are downloaded at runtime (once, retried
+after `BASEMAP_RETRY_SECONDS`); until a download succeeds the camera uses the bundled copy in
+`basemaps/` (`Basemap.path`, read in the executor). A map that won't draw is dropped
+(`_drop_basemap`); a broken bundled copy is not read again (`_bundled_broken`). Composited output is JPEG (`content_type` is set per image). Pillow is a Home
 Assistant core dependency, so it isn't in `manifest.json`; it is in `requirements_test.txt`.
 ### Animated radar
 
@@ -951,7 +954,7 @@ pins midday by default).
 
 `SingaporeRainRadarAnimationCamera` (subclass of the still camera, `rain_radar_animation`
 translation key, unique id `{entry_id}_rain_radar_animation_{range}`) exists only for ranges
-in `BASEMAPS`. It keeps each frame's overlay bytes keyed by timestamp (one download per new
+in `BASEMAPS` (all three today). It keeps each frame's overlay bytes keyed by timestamp (one download per new
 frame; a failed frame is skipped and retried next request) and rebuilds the GIF only when the
 set of frames changes. `animate_radar()` draws every frame like `composite_radar()`, adds the
 HH:MM label, and quantizes all frames to one palette built from a half-size stack of the loop

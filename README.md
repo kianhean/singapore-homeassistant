@@ -538,9 +538,9 @@ What the integration can't do, mostly because of what the sources publish:
 - **Checkpoint cameras** are the four Woodlands and Tuas cameras only. LTA's feed sometimes
   leaves a camera out (camera 2702 was missing on 7 November 2026), and that camera is
   unavailable until it's back.
-- **Rain radar:** NEA has no base map for the 480 km image, so that camera shows bare rain blobs
-  and is disabled by default, with no animation. The base maps are loaded from NEA's website
-  at runtime.
+- **Rain radar:** the base maps are loaded from the Meteorological Service Singapore's website,
+  with copies bundled in the integration in case that fails. If you installed before 0.22.3, the
+  480 km camera was disabled (it had no map then): enable it under Entities to use it.
 - **UV index** is published hourly from 7 am to 7 pm only. **Lightning** keeps a 30-minute
   window and includes strikes beyond Singapore (Batam, Johor). **Dengue clusters** update every
   6 hours. Distances are measured from your Home Assistant home location.

@@ -245,10 +245,15 @@ def _data(*ranges, timestamp="2026-11-13T22:25:00+08:00", url_suffix="") -> Rada
     )
 
 
+_NO_MAPS = "custom_components.singapore.camera.BASEMAPS"
+
+
 def test_radar_camera_ids_attrs_and_availability():
     data = _data("70km")
     present = SingaporeRainRadarCamera(_coordinator(data), "entry1", "70km")
-    missing = SingaporeRainRadarCamera(_coordinator(data), "entry1", "480km")
+    # Every range has a map today; a range without one would be disabled.
+    with patch.dict(_NO_MAPS, clear=True):
+        missing = SingaporeRainRadarCamera(_coordinator(data), "entry1", "480km")
 
     assert present.unique_id == "entry1_rain_radar_70km"
     assert present._attr_translation_placeholders == {"range": "70 km"}
@@ -262,7 +267,7 @@ def test_radar_camera_ids_attrs_and_availability():
     assert attrs["east"] == pytest.approx(104.602315)
     assert missing.available is False
     assert missing.extra_state_attributes == {"range": "480 km", "basemap": False}
-    # Mapped ranges are enabled; the map-less 480 km camera is disabled by default.
+    # Mapped ranges are enabled; a map-less camera is disabled by default.
     assert present._attr_entity_registry_enabled_default is True
     assert missing._attr_entity_registry_enabled_default is False
     # Shares the Weather device with the area weather entities.
@@ -307,11 +312,29 @@ def test_composite_radar_full_frame_for_240km():
     assert max(reds) > 100
 
 
-def test_basemaps_cover_70_and_240_only():
-    assert set(BASEMAPS) == {"70km", "240km"}
+def test_basemaps_cover_every_range_and_are_bundled():
+    assert set(BASEMAPS) == set(RADAR_RANGES)
     assert BASEMAPS["70km"].url == (
         "https://www.weather.gov.sg/wp-content/themes/wiptheme/assets/img/base-853.png"
     )
+    assert BASEMAPS["480km"].crop is None  # MSS shows the whole 480 km image
+    # The bundled copies are the maps the crop boxes were measured on.
+    sizes = {"70km": (853, 479), "240km": (853, 853), "480km": (853, 853)}
+    for radar_range, spec in BASEMAPS.items():
+        with Image.open(spec.path) as image:
+            assert image.size == sizes[radar_range], radar_range
+
+
+def test_composite_on_bundled_480km_map():
+    block = {(x, y): RED for x in range(200, 210) for y in range(200, 210)}
+    spec = BASEMAPS["480km"]
+    out = composite_radar(spec.path.read_bytes(), _png((480, 480), block), spec)
+    image = Image.open(io.BytesIO(out))
+    assert image.size == (853, 853)
+    # The whole image is scaled from 480 to 853 px: the block's centre lands here.
+    centre = round(205 * 853 / 480)
+    r, g, b = image.getpixel((centre, centre))
+    assert r > 150 and g < 90 and b < 90
 
 
 def _routed_session(routes: dict):
@@ -339,9 +362,10 @@ def _urls(session) -> list[str]:
 
 
 @pytest.mark.asyncio
-async def test_radar_480km_is_bare_overlay_cached_by_capture_time():
+async def test_radar_without_basemap_is_bare_overlay_cached_by_capture_time():
     coordinator = _coordinator(RadarData())
-    camera = SingaporeRainRadarCamera(coordinator, "entry1", "480km")
+    with patch.dict(_NO_MAPS, clear=True):
+        camera = SingaporeRainRadarCamera(coordinator, "entry1", "480km")
     camera.hass = _hass()
     session = _routed_session({"https://s3.example/480km.png": b"png1"})
     session.get.side_effect = None
@@ -396,7 +420,7 @@ async def test_radar_70km_drawn_on_nea_basemap_fetched_once():
 
 
 @pytest.mark.asyncio
-async def test_radar_basemap_failure_serves_overlay_and_retries_later():
+async def test_radar_basemap_failure_uses_bundled_map_and_retries_later():
     coordinator = _coordinator(_data("240km"))
     camera = SingaporeRainRadarCamera(coordinator, "entry1", "240km")
     camera.hass = _hass()
@@ -414,23 +438,29 @@ async def test_radar_basemap_failure_serves_overlay_and_retries_later():
             side_effect=lambda: clock[0],
         ),
     ):
-        assert await camera.async_camera_image() == OVERLAY
-        assert camera.content_type == "image/png"
+        # The download fails: drawn on the bundled copy instead.
+        image = await camera.async_camera_image()
+        assert Image.open(io.BytesIO(image)).size == (853, 853)
+        assert camera.content_type == "image/jpeg"
+        assert camera._basemap == BASEMAPS["240km"].path.read_bytes()
         # Within the retry window the base map isn't requested again.
+        coordinator.data = _data("240km", timestamp="2026-11-13T22:30:00+08:00")
         await camera.async_camera_image()
         assert _urls(session).count(BASEMAPS["240km"].url) == 1
 
         routes[BASEMAPS["240km"].url] = BASE_240
         clock[0] += BASEMAP_RETRY_SECONDS + 1
-        image = await camera.async_camera_image()
+        await camera.async_camera_image()
+        # The downloaded map replaces the bundled one and is kept.
+        assert camera._basemap == BASE_240
+        clock[0] += BASEMAP_RETRY_SECONDS + 1
+        await camera.async_camera_image()
 
-    assert Image.open(io.BytesIO(image)).size == (853, 853)
-    assert camera.content_type == "image/jpeg"
     assert _urls(session).count(BASEMAPS["240km"].url) == 2
 
 
 @pytest.mark.asyncio
-async def test_radar_corrupt_basemap_falls_back_to_overlay():
+async def test_radar_corrupt_basemap_falls_back_to_bundled_map():
     coordinator = _coordinator(_data("70km"))
     camera = SingaporeRainRadarCamera(coordinator, "entry1", "70km")
     camera.hass = _hass()
@@ -445,8 +475,41 @@ async def test_radar_corrupt_basemap_falls_back_to_overlay():
         return_value=session,
     ):
         assert await camera.async_camera_image() == OVERLAY
-    assert camera.content_type == "image/png"
-    assert camera._basemap is None
+        assert camera.content_type == "image/png"
+        assert camera._basemap is None
+        # The next capture is drawn on the bundled copy.
+        coordinator.data = _data("70km", timestamp="2026-11-13T22:30:00+08:00")
+        image = await camera.async_camera_image()
+    assert Image.open(io.BytesIO(image)).size == (853, 479)
+    assert camera._basemap_bundled is True
+    assert _urls(session).count(BASEMAPS["70km"].url) == 1
+
+
+@pytest.mark.asyncio
+async def test_radar_corrupt_bundled_map_is_not_read_again(tmp_path):
+    broken = tmp_path / "base-853.png"
+    broken.write_bytes(b"not an image")
+    coordinator = _coordinator(_data("70km"))
+    camera = SingaporeRainRadarCamera(coordinator, "entry1", "70km")
+    camera.hass = _hass()
+    session = _routed_session(
+        {BASEMAPS["70km"].url: 503, "https://s3.example/70km.png": OVERLAY}
+    )
+    with (
+        patch(
+            "custom_components.singapore.camera.async_get_clientsession",
+            return_value=session,
+        ),
+        patch("custom_components.singapore.radar_image.BUNDLED_BASEMAPS", tmp_path),
+    ):
+        assert await camera.async_camera_image() == OVERLAY
+        assert camera._bundled_broken is True
+        assert await camera._async_bundled_basemap() is None
+        # A missing bundled file is reported once, too.
+        broken.unlink()
+        camera._bundled_broken = False
+        assert await camera._async_bundled_basemap() is None
+        assert camera._bundled_broken is True
 
 
 @pytest.mark.asyncio
@@ -722,9 +785,10 @@ async def test_setup_adds_animation_cameras_for_mapped_ranges_only():
     animated = [e for e in entities if isinstance(e, SingaporeRainRadarAnimationCamera)]
     assert sorted(e.unique_id for e in animated) == [
         "entry1_rain_radar_animation_240km",
+        "entry1_rain_radar_animation_480km",
         "entry1_rain_radar_animation_70km",
     ]
-    assert len(entities) == len(RADAR_RANGES) + 2
+    assert len(entities) == 2 * len(RADAR_RANGES)
 
 
 def test_animation_camera_ids_attrs_and_availability():
@@ -801,14 +865,18 @@ async def test_animation_missing_frame_is_skipped_then_retried():
 
 
 @pytest.mark.asyncio
-async def test_animation_without_basemap_serves_nothing_new():
+async def test_animation_without_basemap_serves_nothing_new(tmp_path):
     coordinator = _coordinator(_anim_data(_times("22:25", 2)))
     camera = SingaporeRainRadarAnimationCamera(coordinator, "entry1", "70km")
     camera.hass = _hass()
     session = _routed_session({BASEMAPS["70km"].url: 503})
-    with patch(
-        "custom_components.singapore.camera.async_get_clientsession",
-        return_value=session,
+    with (
+        patch(
+            "custom_components.singapore.camera.async_get_clientsession",
+            return_value=session,
+        ),
+        # Neither the download nor a bundled copy.
+        patch("custom_components.singapore.radar_image.BUNDLED_BASEMAPS", tmp_path),
     ):
         assert await camera.async_camera_image() is None
     # No frames downloaded while there is no map to draw them on.

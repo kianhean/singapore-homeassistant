@@ -340,12 +340,12 @@ entities:
 
 Updated every **5 minutes** from [NEA's weather radar images via data.gov.sg](https://data.gov.sg/datasets/d_418e9ac3414fd927b7405631e0a7bc82/view)
 (a beta dataset). Three `camera` entities on the *Weather* device show the latest radar image,
-centred on Singapore, at each range NEA publishes. The 70 km and 240 km images are drawn on
-NEA's own rain-areas base maps (now served by the Meteorological Service Singapore's [rain areas page](https://www.weather.gov.sg/weather-rain-area-50km/)),
-cropped and scaled exactly as that page shows them.
+centred on Singapore, at each range NEA publishes. Each image is drawn on the base map
+the Meteorological Service Singapore's [rain areas page](https://www.weather.gov.sg/weather-rain-area-50km/)
+uses for that range (NEA's own maps for 70 km and 240 km), cropped and scaled exactly as that
+page shows them.
 
-Two more cameras animate the **last hour** (12 frames, 5 minutes apart) for the near (70 km)
-and far (240 km) maps: a looping GIF with the capture time in the corner of each frame,
+Three more cameras animate the **last hour** (12 frames, 5 minutes apart) at each range: a looping GIF with the capture time in the corner of each frame,
 holding briefly on the latest one. The frames come from the same API call as the still
 image, so the loop costs no extra data.gov.sg requests; each new frame is downloaded once.
 
@@ -356,12 +356,13 @@ image, so the loop costs no extra data.gov.sg requests; each new frame is downlo
 |-----------|-------|-------|
 | `camera.weather_rain_radar_70_km` | 70 km | Singapore on NEA's map (853 × 479 JPEG) |
 | `camera.weather_rain_radar_240_km` | 240 km | Johor, Riau Islands and Sumatra on NEA's map (853 × 853 JPEG) |
-| `camera.weather_rain_radar_480_km` | 480 km | Bare radar overlay, no map (480 × 480 transparent PNG); **disabled by default** |
+| `camera.weather_rain_radar_480_km` | 480 km | Malaysia, Sumatra and western Borneo on MSS's map (853 × 853 JPEG) |
 | `camera.weather_rain_radar_70_km_animation` | 70 km | Last hour over Singapore on NEA's map (853 × 479 animated GIF) |
 | `camera.weather_rain_radar_240_km_animation` | 240 km | Last hour over the region on NEA's map (853 × 853 animated GIF) |
+| `camera.weather_rain_radar_480_km_animation` | 480 km | Last hour over the wider region on MSS's map (853 × 853 animated GIF) |
 
 Rain colours run cyan/green (light), yellow (moderate) and orange/red/magenta (heavy).
-Attributes: `range`, `basemap` (whether this range has an NEA map), `image_timestamp` (the
+Attributes: `range`, `basemap` (whether the image is drawn on a map), `image_timestamp` (the
 radar capture time), the full radar image's bounding box as `north` / `south` / `east` /
 `west`, and the radar station's `center_latitude` / `center_longitude`. The animations add
 `frame_count` and `first_frame_timestamp` (the oldest frame; `image_timestamp` is the newest).
@@ -369,12 +370,10 @@ Just after midnight the loop also uses the previous day's images, so it stays an
 
 A radar camera shows as unavailable until its first image loads, and keeps its last image if a
 later fetch fails. The base map is downloaded once from weather.gov.sg; if that fails, the camera
-shows the bare overlay and tries the map again after 30 minutes. An animation needs its map:
-until it loads, the animation camera keeps its last loop (or has no image yet).
+uses the copy bundled with the integration and tries the download again after 30 minutes.
 
-NEA has no map for the 480 km range, so that camera is disabled by default. To use it anyway
-(for example on a Picture Elements card over your own map), enable it under **Settings →
-Devices & services → Entities**.
+Installs from before version 0.22.3 had the 480 km camera disabled (it had no map then); enable
+it under **Settings → Devices & services → Entities** if you want it.
 
 </details>
 

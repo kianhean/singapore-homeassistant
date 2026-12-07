@@ -142,29 +142,21 @@ async def test_setup_creates_entities_and_unloads(
     assert radar.attributes["range"] == "70 km"
     assert radar.attributes["north"] == 1.97854
     assert hass.states.get("camera.weather_rain_radar_240_km").state == "idle"
-    # No NEA map for 480 km, so that camera is registered but disabled by default.
-    assert hass.states.get("camera.weather_rain_radar_480_km") is None
-    radar_480 = er.async_get(hass).async_get("camera.weather_rain_radar_480_km")
-    assert radar_480 is not None
-    assert radar_480.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    # 480 km is drawn on MSS's 480 km map too, so it is on; its fetch fails here (429).
+    assert hass.states.get("camera.weather_rain_radar_480_km") is not None
     radar_image = await async_get_image(hass, "camera.weather_rain_radar_70_km")
     # Drawn on NEA's 853 x 479 Singapore base map.
     assert radar_image.content_type == "image/jpeg"
     assert radar_image.content[:3] == b"\xff\xd8\xff"
 
-    # Animated loops for the two mapped ranges only (frames from the same API call).
+    # Animated loops for every range (frames from the same API call).
     animation = hass.states.get("camera.weather_rain_radar_70_km_animation")
     assert animation is not None
     assert animation.state == "idle"
     assert animation.attributes["frame_count"] == 1
     assert animation.attributes["first_frame_timestamp"] == "2026-11-13T22:25:00+08:00"
     assert hass.states.get("camera.weather_rain_radar_240_km_animation").state == "idle"
-    assert (
-        er.async_get(hass).async_get_entity_id(
-            "camera", "singapore", f"{entry.entry_id}_rain_radar_animation_480km"
-        )
-        is None
-    )
+    assert hass.states.get("camera.weather_rain_radar_480_km_animation") is not None
     gif = await async_get_image(hass, "camera.weather_rain_radar_70_km_animation")
     assert gif.content_type == "image/gif"
     assert gif.content[:4] == b"GIF8"
