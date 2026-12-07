@@ -341,7 +341,7 @@ entities:
 Updated every **5 minutes** from [NEA's weather radar images via data.gov.sg](https://data.gov.sg/datasets/d_418e9ac3414fd927b7405631e0a7bc82/view)
 (a beta dataset). Three `camera` entities on the *Weather* device show the latest radar image,
 centred on Singapore, at each range NEA publishes. The 70 km and 240 km images are drawn on
-NEA's own base maps from its [rain areas page](https://www.nea.gov.sg/weather/rain-areas),
+NEA's own rain-areas base maps (now served by the Meteorological Service Singapore's [rain areas page](https://www.weather.gov.sg/weather-rain-area-50km/)),
 cropped and scaled exactly as that page shows them.
 
 Two more cameras animate the **last hour** (12 frames, 5 minutes apart) for the near (70 km)
@@ -368,7 +368,7 @@ radar capture time), the full radar image's bounding box as `north` / `south` / 
 Just after midnight the loop also uses the previous day's images, so it stays an hour long.
 
 A radar camera shows as unavailable until its first image loads, and keeps its last image if a
-later fetch fails. The base map is downloaded once from nea.gov.sg; if that fails, the camera
+later fetch fails. The base map is downloaded once from weather.gov.sg; if that fails, the camera
 shows the bare overlay and tries the map again after 30 minutes. An animation needs its map:
 until it loads, the animation camera keeps its last loop (or has no image yet).
 

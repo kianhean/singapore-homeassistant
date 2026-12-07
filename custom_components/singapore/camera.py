@@ -139,7 +139,7 @@ class SingaporeRainRadarCamera(SingaporeEntity[RadarCoordinator], Camera):
     """Latest NEA rain radar image for one radar range.
 
     For the 70 km and 240 km ranges the transparent radar PNG is drawn on NEA's own
-    rain-areas base map (fetched once from nea.gov.sg and kept in memory). The 480 km
+    rain-areas base map (fetched once from weather.gov.sg and kept in memory). The 480 km
     range has no NEA map, so it is the bare overlay and disabled by default; any range
     also falls back to the bare overlay while its base map can't be fetched.
     """

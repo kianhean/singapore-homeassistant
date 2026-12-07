@@ -310,7 +310,7 @@ def test_composite_radar_full_frame_for_240km():
 def test_basemaps_cover_70_and_240_only():
     assert set(BASEMAPS) == {"70km", "240km"}
     assert BASEMAPS["70km"].url == (
-        "https://www.nea.gov.sg/assets/images/map/base-853.png"
+        "https://www.weather.gov.sg/wp-content/themes/wiptheme/assets/img/base-853.png"
     )
 
 

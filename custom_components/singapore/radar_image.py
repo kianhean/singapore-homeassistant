@@ -1,4 +1,4 @@
-"""Composite NEA rain radar overlays onto NEA's own base maps.
+"""Composite NEA rain radar overlays onto the NEA/MSS rain-areas base maps.
 
 Pure Pillow (no Home Assistant imports), so ``docs/mockups/fetch_radar.py`` can use the
 exact same rendering as the camera entities. Everything here is blocking: call it from
@@ -14,7 +14,10 @@ from typing import Final
 
 from PIL import Image, ImageDraw, ImageFont
 
-NEA_MAP_URL = "https://www.nea.gov.sg/assets/images/map/{name}"
+# NEA's rain-areas page (and its /assets/images/map/ copies, 404 since its December
+# 2026 redesign) used these maps; the identical files are served by the Meteorological
+# Service Singapore's rain-areas pages (https://www.weather.gov.sg/weather-rain-area-50km/).
+BASEMAP_URL = "https://www.weather.gov.sg/wp-content/themes/wiptheme/assets/img/{name}"
 
 
 @dataclass(frozen=True)
@@ -31,13 +34,13 @@ class Basemap:
 
     @property
     def url(self) -> str:
-        return NEA_MAP_URL.format(name=self.name)
+        return BASEMAP_URL.format(name=self.name)
 
 
-# Base maps used on https://www.nea.gov.sg/weather/rain-areas. The crop boxes were
+# Base maps of the rain-areas pages (NEA's, now MSS's). The crop boxes were
 # found by matching NEA's own overlays against data.gov.sg's image of the same
 # capture: NEA's 70 km overlay (217 x 120) is exactly this crop, and its 240 km
-# overlay is the full image. NEA has no map for the 480 km range.
+# overlay is the full image. MSS also has a 480 km map (480km-v2.jpg), not aligned yet.
 BASEMAPS: Final[dict[str, Basemap]] = {
     "70km": Basemap("base-853.png", crop=(83, 193, 300, 313)),
     "240km": Basemap("240km-v2.jpg"),

@@ -316,7 +316,7 @@ also carries `latitude`/`longitude`, so you can put them on a Map card instead (
 </p>
 
 **Rain radar:** a picture-entity card per radar range shows where it's raining right now,
-drawn on the same maps NEA uses on its [rain areas page](https://www.nea.gov.sg/weather/rain-areas).
+drawn on the same maps as NEA's and MSS's [rain areas page](https://www.weather.gov.sg/weather-rain-area-50km/).
 
 ```yaml
 type: vertical-stack

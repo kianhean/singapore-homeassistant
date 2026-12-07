@@ -18,7 +18,7 @@ import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FEED = "https://api-open.data.gov.sg/v2/real-time/api/weather-radar-images/{range}"
-# 480 km has no NEA map and its camera is disabled by default, so it isn't shown.
+# 480 km has no aligned base map and its camera is disabled by default, so it isn't shown.
 RANGES = ("70km", "240km")
 OUT = pathlib.Path(__file__).parent / "radar"
 # data.gov.sg answers 403 to urllib's default User-Agent.
