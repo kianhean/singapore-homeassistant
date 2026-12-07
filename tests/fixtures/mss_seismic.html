@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><title>Regional Earthquake/Tsunami | Meteorological Service Singapore</title></head><body>
+<!-- www.weather.gov.sg/warning-regional-seismic-information/, fetched 2026-12-07, trimmed to initMap() (past 30 days cut to two events) -->
+<script type="text/javascript">
+	function initMap(str) {
+		clearMarker();
+		if ("most_recent" == str) {
+			var seisms = [{"id":"6627","event_id":"2026918193","detection_datetime":"2026-12-07 01:33:00","lat":"-10.58","long":"122.3","magnitude":"5.1","depth":"10.0","azimuth":"205 km SSE of Ende","region":"Savu Sea","distance":"2429 km ESE of Singapore","assessment":"No reports of tremors. Nil tsunami advisory.","inserted_timestamp":"2026-12-07 01:45:21"}];
+			placeMarker(seisms, markerClickCollapsed, "most_recent");
+		} else if ("past_30days" == str) {
+			var seisms = [{"id":"6626","event_id":"2026917608","detection_datetime":"2026-12-06 20:21:00","lat":"-9.8","long":"154.16","magnitude":"5.5","depth":"10.0","azimuth":"637 km W of Honiara","region":"D'Entrecasteaux Islands Region","distance":"5702 km ESE of Singapore","assessment":"No reports of tremors. Nil tsunami advisory.","inserted_timestamp":"2026-12-07 01:45:21"},{"id":"6625","event_id":"2026916898","detection_datetime":"2026-12-06 14:03:00","lat":"-6.07","long":"113.16","magnitude":"5.0","depth":"580.0","azimuth":"125 km N of Sampang","region":"Java, Indonesia","distance":"1316 km SE of Singapore","assessment":"No reports of tremors. Nil tsunami advisory.","inserted_timestamp":"2026-12-07 01:45:21"}];
+			placeMarker(seisms, markerClickCollapsed, "past_30days");
+		}
+	}
+</script>
+</body></html>

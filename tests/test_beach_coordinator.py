@@ -14,20 +14,23 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from custom_components.singapore.beach_coordinator import (
     BAND_OPTIONS,
+    BEACH_PAGE_URL,
     BEACHES,
     BeachWaterQualityCoordinator,
     beach_of,
+    page_payload,
     parse_beaches,
+    parse_page,
 )
 from custom_components.singapore.sensor import (
     SingaporeBeachSensor,
     async_setup_beach_sensors,
 )
 
-# A real answer (fetched 2026-11-22): three weeks, 19 areas, all band 1.
-FIXTURE = json.loads(
-    (Path(__file__).parent / "fixtures" / "nea_beach_water_quality.json").read_text()
-)
+# The real page (fetched 2026-12-07), trimmed to the RSC row holding the map
+# records: three weeks, 19 areas, all band 1 except one area without a result.
+PAGE = (Path(__file__).parent / "fixtures" / "nea_beach_water_quality.html").read_text()
+FIXTURE = page_payload(PAGE)
 _SESSION = "custom_components.singapore.beach_coordinator.async_get_clientsession"
 
 
@@ -46,10 +49,53 @@ def test_every_area_belongs_to_a_beach():
     assert beach_of("Somewhere New") is None
 
 
+def test_page_payload():
+    assert [week["Week"] for week in FIXTURE["data"]] == [
+        "23/11/2026 - 29/11/2026",
+        "16/11/2026 - 22/11/2026",
+        "09/11/2026 - 15/11/2026",
+    ]
+    assert len(FIXTURE["data"][0]["Areas"]) == 19
+    assert len(FIXTURE["areas"]) == 19
+    # GeoJSON is [lng, lat].
+    punggol = next(a for a in FIXTURE["areas"] if a["Area"] == "Punggol Beach")
+    assert punggol["Points"][0] == {"Lat": 1.4217057, "Lng": 103.9093292}
+    assert set(FIXTURE["banding"]) == {"Band1", "Band2", "Band3", "BandAdvisory"}
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        "",
+        "<html>Loading…</html>",
+        '<script>self.__next_f.push([1,"5:{\\"records\\":[]}"])</script>',
+        '<script>self.__next_f.push([1,"5:{\\"records\\":[{\\"theme\\":'
+        '\\"other\\"}]}"])</script>',
+    ],
+)
+def test_page_without_records_raises(page):
+    with pytest.raises(UpdateFailed, match="no beach records"):
+        parse_page(page)
+
+
+def test_page_falls_back_to_the_record_point():
+    record = (
+        '{"title":"Punggol Beach","theme":"beach_quality","lat":1.42,"lng":103.91,'
+        '"weeklyStatus":[{"date_start":"2026-11-23","date_end":"2026-11-29",'
+        '"band":"Band 2"},"x",{"date_start":null}],"beachAdvisory":"$5c:ref"}'
+    )
+    row = json.dumps(f'5c:{{"records":[{record}]}}')
+    data = parse_page(f"<script>self.__next_f.push([1,{row}])</script>")
+    punggol = data.beaches["punggol"]
+    assert punggol.band == "elevated"
+    assert (punggol.latitude, punggol.longitude) == (1.42, 103.91)
+    assert data.advisories == {}
+
+
 def test_parse_latest_week():
     data = parse_beaches(FIXTURE)
-    assert data.week_start == date(2026, 11, 9)
-    assert data.week_end == date(2026, 11, 15)
+    assert data.week_start == date(2026, 11, 23)
+    assert data.week_end == date(2026, 11, 29)
     assert list(data.beaches) == list(BEACHES)
     sentosa = data.beaches["sentosa"]
     assert sentosa.name == "Sentosa"
@@ -126,11 +172,9 @@ def test_parse_tolerates_odd_rows():
     assert data.advisories == {}
 
 
-def _session(payload=None, *, status=200, json_error=False):
+def _session(page: str = "", *, status=200):
     response = MagicMock(status=status)
-    response.json = AsyncMock(
-        side_effect=ValueError("html") if json_error else None, return_value=payload
-    )
+    response.text = AsyncMock(return_value=page)
     cm = MagicMock()
     cm.__aenter__ = AsyncMock(return_value=response)
     cm.__aexit__ = AsyncMock(return_value=False)
@@ -139,28 +183,28 @@ def _session(payload=None, *, status=200, json_error=False):
     return session
 
 
-async def test_coordinator_uses_a_5_minute_timestamp():
-    session = _session(FIXTURE)
-    coordinator = BeachWaterQualityCoordinator(MagicMock())
-    with (
-        patch(_SESSION, return_value=session),
-        patch(
-            "custom_components.singapore.beach_coordinator.time.time",
-            return_value=1795312399.5,
-        ),
-    ):
+def _hass() -> MagicMock:
+    hass = MagicMock()
+    hass.async_add_executor_job = AsyncMock(side_effect=lambda func, *a: func(*a))
+    return hass
+
+
+async def test_coordinator_reads_the_page():
+    session = _session(PAGE)
+    coordinator = BeachWaterQualityCoordinator(_hass())
+    with patch(_SESSION, return_value=session):
         data = await coordinator._async_update_data()
-    assert session.get.call_args.args[0].endswith("/GetNeaData/1795312200")
-    assert "changi" in data.beaches
+    assert session.get.call_args.args[0] == BEACH_PAGE_URL
+    assert list(data.beaches) == list(BEACHES)
 
 
 async def test_coordinator_errors_and_fallback():
-    coordinator = BeachWaterQualityCoordinator(MagicMock())
-    with patch(_SESSION, return_value=_session(status=500)):
-        with pytest.raises(UpdateFailed, match="HTTP 500"):
+    coordinator = BeachWaterQualityCoordinator(_hass())
+    with patch(_SESSION, return_value=_session(status=404)):
+        with pytest.raises(UpdateFailed, match="HTTP 404"):
             await coordinator._async_update_data()
-    with patch(_SESSION, return_value=_session(json_error=True)):
-        with pytest.raises(UpdateFailed, match="not JSON"):
+    with patch(_SESSION, return_value=_session("<html>redesigned</html>")):
+        with pytest.raises(UpdateFailed, match="no beach records"):
             await coordinator._async_update_data()
     failing = MagicMock()
     failing.get.side_effect = aiohttp.ClientError("down")
@@ -185,12 +229,12 @@ def test_beach_sensor():
     assert sensor._attr_options == BAND_OPTIONS
     assert sensor.native_value == "elevated"
     attrs = sensor.extra_state_attributes
-    assert attrs["week_start"] == "2026-11-09"
-    assert attrs["week_end"] == "2026-11-15"
+    assert attrs["week_start"] == "2026-11-23"
+    assert attrs["week_end"] == "2026-11-29"
     assert attrs["advisory"] == "Caution Advised For Primary Contact Activities"
     assert attrs["areas"][1] == {
         "area": "East Coast Beach 2",
-        "description": "Carpark B2 – Siglap Canal (East Coast Park Area C)",
+        "description": "Carpark B2 – Siglap Canal (east coast park Area C)",
         "band": "elevated",
     }
     assert attrs["previous_weeks"] == ["normal", "normal"]

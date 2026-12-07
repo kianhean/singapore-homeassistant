@@ -28,8 +28,8 @@ custom_components/singapore/
 ├── lightning_coordinator.py # LightningCoordinator: NEA lightning strikes, 30-min rolling window
 ├── uv_coordinator.py       # UvCoordinator: NEA hourly UV index + exposure bands
 ├── wbgt_coordinator.py     # WbgtCoordinator: NEA WBGT heat stress per station (nearest home)
-├── warning_coordinator.py  # WeatherWarningsCoordinator: NEA heavy rain warnings & regional advisories
-├── tide_coordinator.py     # TideCoordinator: NEA high/low tide timings from nea.gov.sg
+├── warning_coordinator.py  # WeatherWarningsCoordinator: MSS warning bar + latest earthquake (weather.gov.sg)
+├── tide_coordinator.py     # TideCoordinator: MSS/MPA high/low tide tables (weather.gov.sg)
 ├── hawker_coordinator.py   # HawkerClosureCoordinator: NEA hawker centre cleaning/works dates
 ├── carpark_coordinator.py  # CarparkCoordinator: HDB lot availability + carpark info (SVY21→WGS84)
 ├── taxi_coordinator.py     # TaxiAvailabilityCoordinator: free taxis island-wide, counted near home
@@ -44,6 +44,7 @@ custom_components/singapore/
 ├── beach_coordinator.py    # BeachWaterQualityCoordinator: NEA weekly beach Enterococcus bands
 ├── radar_coordinator.py    # RadarCoordinator: NEA rain radar PNGs (70/240/480 km)
 ├── radar_image.py          # Pure-Pillow compositing of radar onto NEA base maps (BASEMAPS) + GIF loops
+├── basemaps/               # Bundled copies of the radar base maps (fallback when weather.gov.sg fails)
 ├── sp_account_coordinator.py # SpAccountCoordinator: one per SP e-account subentry (usage, bills, stats)
 ├── sp_account_sensor.py    # SP e-account sensors built from mapper SensorSpecs (added dynamically)
 ├── sp_account_insights.py  # Derived SP sensors (always-on, yesterday, costs, projection, vs similar
@@ -98,7 +99,7 @@ tests/
 ├── test_mall_carpark_coordinator.py # DataMall carpark rows, name/ID matching, nearest, paging, sensors
 ├── test_prayer_coordinator.py   # MUIS rows (12-hour pre-2026, 24-hour), next prayer, timer, sensors
 ├── test_pump_coordinator.py     # Caltex/SPC/Shell parsers (tests/fixtures: real trimmed pages + sheet), fallback
-├── test_beach_coordinator.py    # NEA beach API (tests/fixtures/nea_beach_water_quality.json), worst band, sensors
+├── test_beach_coordinator.py    # NEA beach page RSC (tests/fixtures/nea_beach_water_quality.html), worst band, sensors
 ├── test_sp_account.py           # SP account coordinator, sensors, flow helpers, reload listener
 ├── test_sp_account_insights.py  # Derived SP sensors, account calendar, peer (similar homes) statistics
 ├── sp_account/                  # Vendored upstream client/mapper/history tests + recorded fixtures
@@ -865,15 +866,48 @@ original's metadata names a Shell employee).
 
 ## How the Beach Water Quality Coordinator Works
 
-`beach_coordinator.py` GETs `https://www.nea.gov.sg/api/BeachWaterQuality/GetNeaData/<ts>`
-(`ts` = Unix seconds floored to 5 min, the page's cache buster; 400 without it) every **6 hours**.
-`data[]` = last three weeks, newest first (`Week` "dd/mm/yyyy - dd/mm/yyyy", `Areas[]` with
-`Area`, `Description` (HTML entities), `Banding` `1`/`2`/`3`/`Advisory`, or `Grey` = no result);
+`beach_coordinator.py` GETs NEA's beach page (`BEACH_PAGE_URL`) every **6 hours**. Since NEA's
+December 2026 redesign (Next.js; the old `/api/BeachWaterQuality/GetNeaData/<ts>` answers 404) the
+map's data is only in the page's React Server Components stream (`self.__next_f.push([1, "..."])`
+scripts): a `"records":[...]` array of 19 areas (`title`, `description`, `theme: beach_quality`,
+`weeklyStatus[{date_start, date_end, band}]` newest first, `beachAdvisory[{bandKey, advisoryHeader,
+advisoryDescription}]` on the first record (later ones hold `$ref` strings), `geometry` GeoJSON
+`[lng, lat]`). `page_payload()` (run in the executor) rebuilds the old API shape: `data[]` = last
+three weeks, newest first (`Week` "dd/mm/yyyy - dd/mm/yyyy", `Areas[]` with `Area`, `Description`,
+`Banding` `1`/`2`/`3`/`Advisory`, empty or `Grey` = no result); no records raises `UpdateFailed`.
 `areas[]` = outline points; `banding` = advisory header/text per band. The 19 areas map to 7
 beaches via `BEACHES` patterns (Sentosa = Siloso/Palawan/Tanjong); each beach's state is its
 worst area (`BAND_OPTIONS` normal < elevated < high < advisory), centre = mean of its points.
-On by default (official NEA, one small request); sensors (`beach_water_quality`, name `{beach}`,
+On by default (official NEA, one page every 6 h); sensors (`beach_water_quality`, name `{beach}`,
 unique id `{entry_id}_beach_<key>` → `sensor.beaches_east_coast`) added as beaches appear.
+
+## How the Weather Warnings and Tide Coordinators Work (weather.gov.sg)
+
+NEA's December 2026 redesign dropped `/api/Warning/GetAllWarning` and the tide-timings page; both
+now link to the Meteorological Service Singapore (MSS) site, a WordPress theme whose pages load
+data by **POST**ing to `wp-content/themes/wiptheme/page-functions/*.php`.
+
+`warning_coordinator.py` POSTs (no body) to `functions-ajax-warningbar.php` every **5 minutes**:
+JSON `[{"warnings": [...], "advs": [...]}]`, `[]` when quiet. Items have `id`, `module`
+(`MODULES`: H heavy rain, R earthquake/tsunami, V volcanic, Z haze, T tropical cyclone, D heat
+stress, O other, S notice), `content` (HTML) and `show` (false = hidden, skipped). Only those
+fields are confirmed (from the page's script; the bar was empty when this was written), so
+`issued`/`expires` are read from a few plausible keys when present. The five categories in
+`_ALWAYS_LISTED` are always in `advisories` (inactive when absent), keeping the old categories.
+A non-list or non-JSON answer raises `UpdateFailed`. The latest earthquake comes from
+`SEISMIC_URL` (the page's `initMap()` embeds `var seisms = [...]` for `"most_recent"`: magnitude,
+`detection_datetime` in SGT, region, depth, lat/long, azimuth/distance, assessment), read at most
+every `SEISMIC_INTERVAL` (30 min) and **soft**: a failure keeps the previous one.
+`sensor.nea_latest_earthquake` = that magnitude, else the one in an active R advisory's text.
+Fixture: `tests/fixtures/mss_seismic.html` (real page, trimmed to `initMap()`).
+
+`tide_coordinator.py` POSTs `smt_year=2026&smt_month=December` to
+`functions-sun-moon-tide-ajax.php` for this month and next (next is soft) every **24 hours**.
+The answer is a `<thead>/<tbody>` fragment: a day's first row has 9 cells (day, sun rise/set,
+moon rise/set/fraction, then time `5.00 am`, height `2.7 m`, `H`/`L`), its other tides 3-cell
+rows. Year and month come from the request. Fixtures: `tests/fixtures/mss_tides_2026_12.html`,
+`mss_tides_2027_01.html` (real answers); `tests_ha` answers the current month empty and next
+month with January so the next tide is fixed whatever the date.
 
 ## How the Rain Radar Coordinator Works
 
@@ -891,16 +925,21 @@ raises `UpdateFailed` (parse errors propagate). `SingaporeRainRadarCamera` (`cam
 used), not URL, because the URL is re-signed on every poll.
 
 The radar PNGs are transparent overlays with no map. `radar_image.py` (Pillow only, no HA
-imports, so `docs/mockups/fetch_radar.py` loads it by path) draws 70 km and 240 km on the base
-maps from https://www.nea.gov.sg/weather/rain-areas (`/assets/images/map/base-853.png`,
-853 × 479; `240km-v2.jpg`, 853 × 853), replicating that page: both images at the same width,
+imports, so `docs/mockups/fetch_radar.py` loads it by path) draws every range on a base map:
+70 km and 240 km on the ones NEA's rain-areas page used (`base-853.png`, 853 × 479;
+`240km-v2.jpg`, 853 × 853), 480 km on MSS's `480km-v2.jpg` (853 × 853). NEA's
+copies 404 since its December 2026 redesign; the identical files (checked against our earlier
+composites: every differing pixel is rain) are on weather.gov.sg (`BASEMAP_URL`,
+`wp-content/themes/wiptheme/assets/img/`), replicating that page: both images at the same width,
 top-left aligned. The crop boxes in `BASEMAPS` were found by matching NEA's own overlays to
 data.gov.sg's image of the same capture (pixel-exact): NEA's 240 km overlay *is* the full
-480 × 480 image; its 70 km overlay is the crop `(83, 193, 300, 313)`. NEA has no 480 km map, so
-that camera serves the bare PNG and is disabled by default
-(`_attr_entity_registry_enabled_default` is False when a range has no `BASEMAPS` entry). Base maps are fetched at runtime (once, retried after
-`BASEMAP_RETRY_SECONDS` on failure) rather than bundled, because they are NEA website assets,
-not open data. Composited output is JPEG (`content_type` is set per image). Pillow is a Home
+480 × 480 image; its 70 km overlay is the crop `(83, 193, 300, 313)`; MSS's 480 km overlay is
+the full data.gov.sg 480 km image too (checked pixel-identical for one capture). A range without
+a `BASEMAPS` entry would serve the bare PNG and be disabled by default
+(`_attr_entity_registry_enabled_default`). Base maps are downloaded at runtime (once, retried
+after `BASEMAP_RETRY_SECONDS`); until a download succeeds the camera uses the bundled copy in
+`basemaps/` (`Basemap.path`, read in the executor). A map that won't draw is dropped
+(`_drop_basemap`); a broken bundled copy is not read again (`_bundled_broken`). Composited output is JPEG (`content_type` is set per image). Pillow is a Home
 Assistant core dependency, so it isn't in `manifest.json`; it is in `requirements_test.txt`.
 ### Animated radar
 
@@ -915,7 +954,7 @@ pins midday by default).
 
 `SingaporeRainRadarAnimationCamera` (subclass of the still camera, `rain_radar_animation`
 translation key, unique id `{entry_id}_rain_radar_animation_{range}`) exists only for ranges
-in `BASEMAPS`. It keeps each frame's overlay bytes keyed by timestamp (one download per new
+in `BASEMAPS` (all three today). It keeps each frame's overlay bytes keyed by timestamp (one download per new
 frame; a failed frame is skipped and retried next request) and rebuilds the GIF only when the
 set of frames changes. `animate_radar()` draws every frame like `composite_radar()`, adds the
 HH:MM label, and quantizes all frames to one palette built from a half-size stack of the loop

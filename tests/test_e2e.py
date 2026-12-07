@@ -402,7 +402,7 @@ def test_e2e_rain_radar_nea_basemaps():
                 response.raise_for_status()
                 return await response.read()
 
-    expected = {"70km": (853, 479), "240km": (853, 853)}
+    expected = {"70km": (853, 479), "240km": (853, 853), "480km": (853, 853)}
     for radar_range, spec in BASEMAPS.items():
         try:
             body = asyncio.run(_get_bytes(spec.url))
@@ -490,27 +490,71 @@ def test_e2e_wbgt_fetch_and_parse():
 
 
 def test_e2e_weather_warnings_fetch_and_parse():
-    """Fetch live NEA weather warnings and assert categories parse."""
+    """weather.gov.sg's warning bar answers a JSON list that parses."""
+    import json
+    import urllib.request
+
     from custom_components.singapore.warning_coordinator import (
         WARNINGS_URL,
         _parse_warnings,
     )
 
-    data = _parse_warnings(_live_json(WARNINGS_URL))
+    request = urllib.request.Request(
+        WARNINGS_URL, data=b"", method="POST", headers={"User-Agent": "Mozilla/5.0"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            payload = json.loads(response.read())
+    except OSError as err:
+        pytest.skip(f"Skipping e2e due to network error: {err}")
+    data = _parse_warnings(payload)
     assert "Heavy Rain" in data.advisories
     assert "Earthquake" in data.advisories
 
 
-def test_e2e_tide_timings_fetch_and_parse():
-    """Fetch live NEA tide timings page and assert tides parse."""
-    from custom_components.singapore.tide_coordinator import (
-        TIDES_URL,
-        _parse_tide_html,
+def test_e2e_latest_earthquake_fetch_and_parse():
+    """weather.gov.sg's seismic page still embeds the latest earthquake."""
+    from custom_components.singapore.warning_coordinator import (
+        SEISMIC_URL,
+        _parse_seismic,
     )
 
-    html = _fetch_url_html(TIDES_URL)
-    data = _parse_tide_html(html)
-    assert len(data.tides) > 50, len(data.tides)
+    quake = _parse_seismic(_fetch_url_html(SEISMIC_URL))
+    # MSS lists the most recent earthquake (magnitude 5+) in the region.
+    assert quake is not None
+    assert quake.magnitude >= 4
+    assert quake.detected is not None
+
+
+def test_e2e_tide_timings_fetch_and_parse():
+    """weather.gov.sg answers this month's and next month's tide tables."""
+    import urllib.parse
+    import urllib.request
+    from datetime import datetime
+
+    from custom_components.singapore.tide_coordinator import (
+        _MONTH_NAMES,
+        _SGT,
+        TIDES_URL,
+        _months,
+        _parse_tides,
+    )
+
+    months = []
+    for year, month in _months(datetime.now(_SGT)):
+        body = urllib.parse.urlencode(
+            {"smt_year": year, "smt_month": _MONTH_NAMES[month - 1]}
+        ).encode()
+        request = urllib.request.Request(
+            TIDES_URL, data=body, headers={"User-Agent": "Mozilla/5.0"}
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                months.append((year, month, response.read().decode()))
+        except OSError as err:
+            pytest.skip(f"Skipping e2e due to network error: {err}")
+    data = _parse_tides(months)
+    assert len(data.tides) > 100, len(data.tides)
     assert all(t.state in ("high", "low") for t in data.tides)
 
 
@@ -715,15 +759,21 @@ def test_e2e_pump_prices_fetch_and_parse():
 
 
 def test_e2e_beach_water_quality_fetch_and_parse():
-    """NEA's beach API answers and every area maps to a known beach."""
+    """NEA's beach page embeds its records and every area maps to a known beach."""
     from custom_components.singapore.beach_coordinator import (
         BEACHES,
         BeachWaterQualityCoordinator,
     )
 
     async def _fetch():
+        hass = MagicMock()
+
+        async def _executor(func, *args):
+            return func(*args)
+
+        hass.async_add_executor_job = _executor
         async with aiohttp.ClientSession(trust_env=True) as session:
-            coordinator = BeachWaterQualityCoordinator(MagicMock())
+            coordinator = BeachWaterQualityCoordinator(hass)
             with patch(
                 "custom_components.singapore.beach_coordinator.async_get_clientsession",
                 return_value=session,
@@ -737,6 +787,10 @@ def test_e2e_beach_water_quality_fetch_and_parse():
     except UpdateFailed as err:
         if isinstance(err.__cause__, (aiohttp.ClientError, TimeoutError)):
             pytest.skip(f"Skipping e2e due to network error: {err}")
+        # NEA's CloudFront WAF answers datacenter IPs (GitHub Actions) with a
+        # 202 bot challenge instead of the page; home connections get a 200.
+        if "HTTP 202" in str(err):
+            pytest.skip(f"Skipping e2e: NEA served a bot challenge ({err})")
         raise
     assert set(data.beaches) == set(BEACHES)
     assert data.week_start is not None

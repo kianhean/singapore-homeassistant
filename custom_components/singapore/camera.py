@@ -44,7 +44,7 @@ async def async_setup_entry(
             SingaporeRainRadarCamera(radar, entry.entry_id, radar_range)
             for radar_range in RADAR_RANGES
         ]
-        # Animations only where NEA has a base map (70 km near, 240 km far).
+        # Animations only where there is a base map (every range today).
         entities += [
             SingaporeRainRadarAnimationCamera(radar, entry.entry_id, radar_range)
             for radar_range in RADAR_RANGES
@@ -138,10 +138,11 @@ class SingaporeCheckpointCamera(SingaporeEntity[TrafficImagesCoordinator], Camer
 class SingaporeRainRadarCamera(SingaporeEntity[RadarCoordinator], Camera):
     """Latest NEA rain radar image for one radar range.
 
-    For the 70 km and 240 km ranges the transparent radar PNG is drawn on NEA's own
-    rain-areas base map (fetched once from nea.gov.sg and kept in memory). The 480 km
-    range has no NEA map, so it is the bare overlay and disabled by default; any range
-    also falls back to the bare overlay while its base map can't be fetched.
+    The transparent radar PNG is drawn on the NEA/MSS rain-areas base map for its
+    range, downloaded once from weather.gov.sg and kept in memory. While the download
+    fails (or gives a corrupt image), the copy bundled with the integration is used
+    and the download is retried after ``BASEMAP_RETRY_SECONDS``. A range without a
+    ``BASEMAPS`` entry would be the bare overlay, disabled by default.
     """
 
     # Same device as the weather entities and readings sensors.
@@ -158,10 +159,12 @@ class SingaporeRainRadarCamera(SingaporeEntity[RadarCoordinator], Camera):
         self._range = radar_range
         self._attr_translation_placeholders = {"range": RADAR_RANGES[radar_range]}
         self._basemap_spec = BASEMAPS.get(radar_range)
-        # Without an NEA map (480 km) the image is just coloured blobs: keep the
-        # entity, but disabled until the user turns it on.
+        # Without a map the image is just coloured blobs: keep the entity, but
+        # disabled until the user turns it on.
         self._attr_entity_registry_enabled_default = self._basemap_spec is not None
         self._basemap: bytes | None = None
+        self._basemap_bundled = False  # self._basemap is the bundled copy
+        self._bundled_broken = False
         self._basemap_failed_at: float | None = None
         self._cached_key: object = None
         self._cached_image: bytes | None = None
@@ -195,29 +198,62 @@ class SingaporeRainRadarCamera(SingaporeEntity[RadarCoordinator], Camera):
         return attrs
 
     async def _async_get_basemap(self) -> bytes | None:
-        """Return NEA's base map for this range, fetching it at most once.
+        """Return the base map for this range: downloaded, else the bundled copy.
 
-        A failed fetch is retried after ``BASEMAP_RETRY_SECONDS``, not on every
-        image request.
+        The download is tried once; after a failure the bundled copy is served and
+        the download is retried after ``BASEMAP_RETRY_SECONDS``, not on every image
+        request.
         """
-        if self._basemap_spec is None or self._basemap is not None:
+        spec = self._basemap_spec
+        if spec is None or (self._basemap is not None and not self._basemap_bundled):
             return self._basemap
         if (
             self._basemap_failed_at is not None
             and time.monotonic() - self._basemap_failed_at < BASEMAP_RETRY_SECONDS
         ):
-            return None
-        self._basemap = await _download_image(
-            self.hass, self._basemap_spec.url, f"Rain radar {self._range} base map"
+            return await self._async_bundled_basemap()
+        downloaded = await _download_image(
+            self.hass, spec.url, f"Rain radar {self._range} base map"
         )
+        if downloaded is not None:
+            self._basemap, self._basemap_bundled = downloaded, False
+            return downloaded
+        self._basemap_failed_at = time.monotonic()
+        return await self._async_bundled_basemap()
+
+    def _drop_basemap(self) -> None:
+        """Drop a base map that won't draw: it would fail every time.
+
+        A corrupt download falls back to the bundled copy until the download is
+        retried; a corrupt bundled copy is not read again.
+        """
+        self._bundled_broken = self._bundled_broken or self._basemap_bundled
+        self._basemap = None
+        self._basemap_bundled = False
+        self._basemap_failed_at = time.monotonic()
+
+    async def _async_bundled_basemap(self) -> bytes | None:
+        """The base map shipped with the integration (read once)."""
+        if self._bundled_broken or self._basemap_spec is None:
+            return None
         if self._basemap is None:
-            self._basemap_failed_at = time.monotonic()
+            try:
+                self._basemap = await self.hass.async_add_executor_job(
+                    self._basemap_spec.path.read_bytes
+                )
+            except OSError as err:
+                _LOGGER.warning(
+                    "No bundled base map for rain radar %s: %s", self._range, err
+                )
+                self._bundled_broken = True
+                return None
+            self._basemap_bundled = True
         return self._basemap
 
     async def async_camera_image(
         self, width: int | None = None, height: int | None = None
     ) -> bytes | None:
-        """Return the latest radar image, on NEA's base map where there is one.
+        """Return the latest radar image, on its base map where there is one.
 
         The presigned URL changes on every poll, so the cache is keyed by the
         capture timestamp (falling back to the URL if NEA omits it), plus whether
@@ -248,9 +284,7 @@ class SingaporeRainRadarCamera(SingaporeEntity[RadarCoordinator], Camera):
                 _LOGGER.warning(
                     "Could not draw rain radar %s on its base map: %s", self._range, err
                 )
-                # A corrupt base map would fail every time: fetch it again later.
-                self._basemap = None
-                self._basemap_failed_at = time.monotonic()
+                self._drop_basemap()
                 key = (key[0], False)
 
         self.content_type = content_type
@@ -260,13 +294,13 @@ class SingaporeRainRadarCamera(SingaporeEntity[RadarCoordinator], Camera):
 
 
 class SingaporeRainRadarAnimationCamera(SingaporeRainRadarCamera):
-    """The last hour of NEA rain radar on NEA's base map, as a looping GIF.
+    """The last hour of NEA rain radar on its base map, as a looping GIF.
 
     Frames come from the same API call as the still image (``RadarImage.frames``).
     Each frame's overlay is downloaded once and kept while it is in the window, so a
     new poll costs one small download; the GIF is rebuilt only when the set of
-    frames changes. Without the base map there is no animation (the last one built,
-    if any, is served) until the map can be fetched again.
+    frames changes. Without any base map (downloaded or bundled) there is no
+    animation (the last one built, if any, is served).
     """
 
     _attr_translation_key = "rain_radar_animation"
@@ -338,10 +372,8 @@ class SingaporeRainRadarAnimationCamera(SingaporeRainRadarCamera):
             )
         except OSError as err:  # PIL.UnidentifiedImageError is an OSError
             _LOGGER.warning("Could not animate rain radar %s: %s", self._range, err)
-            # A corrupt base map would fail every time: fetch it again later. A
-            # corrupt frame is dropped so the next request downloads it again.
-            self._basemap = None
-            self._basemap_failed_at = time.monotonic()
+            # A corrupt frame is dropped so the next request downloads it again.
+            self._drop_basemap()
             self._overlays.clear()
             return self._cached_image
 

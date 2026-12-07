@@ -316,7 +316,7 @@ also carries `latitude`/`longitude`, so you can put them on a Map card instead (
 </p>
 
 **Rain radar:** a picture-entity card per radar range shows where it's raining right now,
-drawn on the same maps NEA uses on its [rain areas page](https://www.nea.gov.sg/weather/rain-areas).
+drawn on the same maps as NEA's and MSS's [rain areas page](https://www.weather.gov.sg/weather-rain-area-50km/).
 
 ```yaml
 type: vertical-stack
@@ -538,9 +538,9 @@ What the integration can't do, mostly because of what the sources publish:
 - **Checkpoint cameras** are the four Woodlands and Tuas cameras only. LTA's feed sometimes
   leaves a camera out (camera 2702 was missing on 7 November 2026), and that camera is
   unavailable until it's back.
-- **Rain radar:** NEA has no base map for the 480 km image, so that camera shows bare rain blobs
-  and is disabled by default, with no animation. The base maps are loaded from NEA's website
-  at runtime.
+- **Rain radar:** the base maps are loaded from the Meteorological Service Singapore's website,
+  with copies bundled in the integration in case that fails. If you installed before 0.22.3, the
+  480 km camera was disabled (it had no map then): enable it under Entities to use it.
 - **UV index** is published hourly from 7 am to 7 pm only. **Lightning** keeps a 30-minute
   window and includes strikes beyond Singapore (Batam, Johor). **Dengue clusters** update every
   6 hours. Distances are measured from your Home Assistant home location.
@@ -582,8 +582,8 @@ What the integration can't do, mostly because of what the sources publish:
 | [data.gov.sg / NEA](https://data.gov.sg/datasets/d_418e9ac3414fd927b7405631e0a7bc82/view) | Rain radar images (70 / 240 / 480 km) | Every 5 min |
 | [data.gov.sg / NEA](https://api-open.data.gov.sg/v2/real-time/api/pm25) | Hourly PM2.5 | Every 15 min |
 | [data.gov.sg / NEA](https://api-open.data.gov.sg/v2/real-time/api/weather?api=wbgt) | Wet Bulb Globe Temperature (heat stress) | Every 15 min |
-| [NEA](https://www.nea.gov.sg/weather) | Weather warnings & regional earthquake/volcanic advisories | Every 5 min |
-| [NEA](https://www.nea.gov.sg/corporate-functions/weather/tide-timings) | Tide timings | Every 24 h |
+| [MSS (NEA)](https://www.weather.gov.sg/warning-heavy-rain/) | Weather warnings & regional earthquake/volcanic advisories | Every 5 min (latest earthquake every 30 min) |
+| [MSS (NEA)](https://www.weather.gov.sg/weather-astronomical-and-tidal-information-monthly-data/) | Tide timings (MPA predictions) | Every 24 h |
 | [data.gov.sg / NEA](https://data.gov.sg/datasets/d_bda4baa634dd1cc7a6c7cad5f19e2d68/view) | Hawker centre closure dates | Every 24 h |
 | [data.gov.sg / HDB](https://data.gov.sg/datasets/d_ca933a644e55d34fe21f28b8052fac63/view) | Carpark availability (opt-in) | Every 5 min (carpark details daily) |
 | [data.gov.sg / LTA](https://data.gov.sg/datasets/d_e25662f1a062dd046453926aa284ba64/view) | Taxi availability (opt-in) | Every 5 min |

@@ -20,9 +20,11 @@ from homeassistant.util import dt as dt_util
 from PIL import Image
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
+    AiohttpClientMockResponse,
 )
 
 from custom_components.singapore import datagov
+from custom_components.singapore.beach_coordinator import BEACH_PAGE_URL
 from custom_components.singapore.capitaland_coordinator import (
     CAPITALAND_API_URL,
     CAPITALAND_PAGE_URL,
@@ -60,6 +62,9 @@ from custom_components.singapore.school_coordinator import SCHOOL_CALENDAR_URL
 from custom_components.singapore.sp_account import client as client_module
 from custom_components.singapore.sp_account.client import SpGroupClient
 from custom_components.singapore.taxi_coordinator import TAXI_AVAILABILITY_URL
+from custom_components.singapore.tide_coordinator import (
+    _MONTH_NAMES as TIDE_MONTH_NAMES,
+)
 from custom_components.singapore.tide_coordinator import TIDES_URL
 from custom_components.singapore.traffic_coordinator import TRAFFIC_IMAGES_URL
 from custom_components.singapore.traffic_incidents_coordinator import (
@@ -67,7 +72,7 @@ from custom_components.singapore.traffic_incidents_coordinator import (
 )
 from custom_components.singapore.train_coordinator import TRAIN_STATUS_URL
 from custom_components.singapore.uv_coordinator import UV_URL
-from custom_components.singapore.warning_coordinator import WARNINGS_URL
+from custom_components.singapore.warning_coordinator import SEISMIC_URL, WARNINGS_URL
 from custom_components.singapore.wbgt_coordinator import WBGT_URL
 from custom_components.singapore.weather_coordinator import (
     _READINGS_ENDPOINTS,
@@ -292,41 +297,35 @@ _WBGT_PAYLOAD = {
     },
 }
 
+# The weather.gov.sg warning bar (fields its page script reads): one advisory.
 _WARNINGS_PAYLOAD = [
     {
-        "title": "Heavy Rain",
-        "warning": "NIL",
-        "link": "/weather/rain-areas",
-        "issuedDateTime": "2026-11-18T16:37:00",
-        "expiryDateTime": "2026-11-18T18:37:00",
-    },
-    {
-        "title": "Earthquake",
-        "warning": (
-            "[Updated at 12.10 pm 18 Nov 2026]\n"
-            "A 6.0 magnitude earthquake was detected in Papua New Guinea Region."
-        ),
-        "link": "/weather/regional-earthquake-and-tsunami-alert",
-        "issuedDateTime": "2026-11-18T12:10:00",
-        "expiryDateTime": "2026-11-18T18:10:00",
-    },
+        "warnings": [],
+        "advs": [
+            {
+                "id": "1",
+                "module": "R",
+                "content": "A magnitude 6.0 earthquake occurred in Papua New Guinea.",
+                "show": True,
+            }
+        ],
+    }
 ]
 
-_TIDES_HTML = """
-<html><body>
-<div class="tab__nav forecast-widget__tab">
-  <button type="button" id="NovBtn" data-box="Nov" class="tab__nav-item">Nov 2099</button>
-</div>
-<div id="Nov" data-box="Nov" class="forecast-widget__content tab__item">
-  <table class="table surveillance-table two-row-head">
-    <tbody>
-      <tr><td rowspan="2">1</td><td>0418</td><td>2.6</td><td>H</td></tr>
-      <tr><td>0905</td><td>1.1</td><td>L</td></tr>
-    </tbody>
-  </table>
-</div>
-</body></html>
-"""
+
+async def _tides(method, url, data):
+    """No tides left this month; next month = the real January 2027 table."""
+    month = TIDE_MONTH_NAMES[dt_util.now().month - 1]
+    fixture = (
+        Path(__file__).parents[1] / "tests" / "fixtures" / "mss_tides_2027_01.html"
+    )
+    return AiohttpClientMockResponse(
+        method,
+        url,
+        text="<thead></thead><tbody></tbody>"
+        if data["smt_month"] == month
+        else fixture.read_text(),
+    )
 
 
 def _hawker_payload() -> dict:
@@ -666,8 +665,14 @@ def mock_sources(aioclient_mock: AiohttpClientMocker) -> AiohttpClientMocker:
     aioclient_mock.get(PSI_URL, json=_PSI_PAYLOAD)
     aioclient_mock.get(PM25_URL, json=_PM25_PAYLOAD)
     aioclient_mock.get(WBGT_URL, json=_WBGT_PAYLOAD)
-    aioclient_mock.get(WARNINGS_URL, json=_WARNINGS_PAYLOAD)
-    aioclient_mock.get(TIDES_URL, text=_TIDES_HTML)
+    aioclient_mock.post(WARNINGS_URL, json=_WARNINGS_PAYLOAD)
+    aioclient_mock.get(
+        SEISMIC_URL,
+        text=(
+            Path(__file__).parents[1] / "tests" / "fixtures" / "mss_seismic.html"
+        ).read_text(),
+    )
+    aioclient_mock.post(TIDES_URL, side_effect=_tides)
     aioclient_mock.get(HAWKER_URL, json=_hawker_payload())
     aioclient_mock.get(
         ECB_URL,
@@ -695,8 +700,8 @@ def mock_sources(aioclient_mock: AiohttpClientMocker) -> AiohttpClientMocker:
     )
     fixtures = Path(__file__).parents[1] / "tests" / "fixtures"
     aioclient_mock.get(
-        re.compile(r"^https://www\.nea\.gov\.sg/api/BeachWaterQuality/GetNeaData/\d+$"),
-        text=(fixtures / "nea_beach_water_quality.json").read_text(),
+        BEACH_PAGE_URL,
+        text=(fixtures / "nea_beach_water_quality.html").read_text(),
     )
     aioclient_mock.get(CALTEX_URL, text=(fixtures / "caltex_home.html").read_text())
     aioclient_mock.get(SPC_URL, text=(fixtures / "spc_pump_price.html").read_text())
@@ -751,7 +756,7 @@ def mock_sources(aioclient_mock: AiohttpClientMocker) -> AiohttpClientMocker:
                 },
             },
         )
-    # 480 km failing: its (disabled-by-default) camera has no image to show.
+    # 480 km failing: its camera has no image to show.
     aioclient_mock.get(RADAR_URL.format(range="480km"), status=429)
     aioclient_mock.get("https://radar.example/70km.png", content=_png((480, 480)))
     aioclient_mock.get(BASEMAPS["70km"].url, content=_png((853, 479)))
