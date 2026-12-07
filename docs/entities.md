@@ -455,8 +455,11 @@ sit on the *NEA* device.
 
 ## NEA weather warnings and advisories
 
-Updated every **5 minutes** from [NEA's weather warnings feed](https://www.nea.gov.sg/api/Warning/GetAllWarning/).
-Tracks NEA's Heavy Rain warnings along with regional earthquake & tsunami notices, volcanic ash
+Updated every **5 minutes** from the warning bar of the Meteorological Service Singapore
+([weather.gov.sg](https://www.weather.gov.sg/warning-heavy-rain/), where NEA's warnings moved in
+December 2026), and the latest earthquake every 30 minutes from its
+[regional earthquake page](https://www.weather.gov.sg/warning-regional-seismic-information/).
+Tracks Heavy Rain warnings along with regional earthquake & tsunami notices, volcanic ash
 advisories, haze advisories, and tropical cyclone warnings on the *NEA* device.
 
 <details>
@@ -466,13 +469,15 @@ advisories, haze advisories, and tropical cyclone warnings on the *NEA* device.
 |-----------|------|------|-------------|
 | `binary_sensor.nea_heavy_rain_warning` | NEA Heavy rain warning | — | `on` when NEA has an active Heavy Rain warning (`safety`); attributes `warning`, `issued`, `expires` |
 | `sensor.nea_weather_advisories` | NEA Weather advisories | — | Number of active NEA warnings/advisories across all 5 categories; attributes `active_categories` and `advisories` |
-| `sensor.nea_latest_earthquake` | NEA Latest earthquake | — | Magnitude of the latest regional earthquake reported by MSS/NEA; attributes `advisory`, `issued`, `expires`, `url` |
+| `sensor.nea_latest_earthquake` | NEA Latest earthquake | — | Magnitude of the latest regional earthquake reported by MSS/NEA; attributes `advisory` (an active advisory's text, else MSS's assessment), `issued` (advisory or detection time), `expires`, `url`, `region`, `location`, `depth_km`, `latitude`, `longitude` |
 
 </details>
 
 ## NEA tide timings
 
-Updated every **24 hours** from [NEA's tide timings table](https://www.nea.gov.sg/corporate-functions/weather/tide-timings).
+Updated every **24 hours** from the Meteorological Service Singapore's
+[monthly tide tables](https://www.weather.gov.sg/weather-astronomical-and-tidal-information-monthly-data/)
+(this month and next; MPA predictions, metres above Chart Datum).
 Reports the next high or low tide and its predicted height in metres on the *NEA* device.
 
 <details>

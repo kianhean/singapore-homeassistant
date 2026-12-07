@@ -490,27 +490,71 @@ def test_e2e_wbgt_fetch_and_parse():
 
 
 def test_e2e_weather_warnings_fetch_and_parse():
-    """Fetch live NEA weather warnings and assert categories parse."""
+    """weather.gov.sg's warning bar answers a JSON list that parses."""
+    import json
+    import urllib.request
+
     from custom_components.singapore.warning_coordinator import (
         WARNINGS_URL,
         _parse_warnings,
     )
 
-    data = _parse_warnings(_live_json(WARNINGS_URL))
+    request = urllib.request.Request(
+        WARNINGS_URL, data=b"", method="POST", headers={"User-Agent": "Mozilla/5.0"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            payload = json.loads(response.read())
+    except OSError as err:
+        pytest.skip(f"Skipping e2e due to network error: {err}")
+    data = _parse_warnings(payload)
     assert "Heavy Rain" in data.advisories
     assert "Earthquake" in data.advisories
 
 
-def test_e2e_tide_timings_fetch_and_parse():
-    """Fetch live NEA tide timings page and assert tides parse."""
-    from custom_components.singapore.tide_coordinator import (
-        TIDES_URL,
-        _parse_tide_html,
+def test_e2e_latest_earthquake_fetch_and_parse():
+    """weather.gov.sg's seismic page still embeds the latest earthquake."""
+    from custom_components.singapore.warning_coordinator import (
+        SEISMIC_URL,
+        _parse_seismic,
     )
 
-    html = _fetch_url_html(TIDES_URL)
-    data = _parse_tide_html(html)
-    assert len(data.tides) > 50, len(data.tides)
+    quake = _parse_seismic(_fetch_url_html(SEISMIC_URL))
+    # MSS lists the most recent earthquake (magnitude 5+) in the region.
+    assert quake is not None
+    assert quake.magnitude >= 4
+    assert quake.detected is not None
+
+
+def test_e2e_tide_timings_fetch_and_parse():
+    """weather.gov.sg answers this month's and next month's tide tables."""
+    import urllib.parse
+    import urllib.request
+    from datetime import datetime
+
+    from custom_components.singapore.tide_coordinator import (
+        _MONTH_NAMES,
+        _SGT,
+        TIDES_URL,
+        _months,
+        _parse_tides,
+    )
+
+    months = []
+    for year, month in _months(datetime.now(_SGT)):
+        body = urllib.parse.urlencode(
+            {"smt_year": year, "smt_month": _MONTH_NAMES[month - 1]}
+        ).encode()
+        request = urllib.request.Request(
+            TIDES_URL, data=body, headers={"User-Agent": "Mozilla/5.0"}
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                months.append((year, month, response.read().decode()))
+        except OSError as err:
+            pytest.skip(f"Skipping e2e due to network error: {err}")
+    data = _parse_tides(months)
+    assert len(data.tides) > 100, len(data.tides)
     assert all(t.state in ("high", "low") for t in data.tides)
 
 

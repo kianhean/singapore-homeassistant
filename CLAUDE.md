@@ -28,8 +28,8 @@ custom_components/singapore/
 ├── lightning_coordinator.py # LightningCoordinator: NEA lightning strikes, 30-min rolling window
 ├── uv_coordinator.py       # UvCoordinator: NEA hourly UV index + exposure bands
 ├── wbgt_coordinator.py     # WbgtCoordinator: NEA WBGT heat stress per station (nearest home)
-├── warning_coordinator.py  # WeatherWarningsCoordinator: NEA heavy rain warnings & regional advisories
-├── tide_coordinator.py     # TideCoordinator: NEA high/low tide timings from nea.gov.sg
+├── warning_coordinator.py  # WeatherWarningsCoordinator: MSS warning bar + latest earthquake (weather.gov.sg)
+├── tide_coordinator.py     # TideCoordinator: MSS/MPA high/low tide tables (weather.gov.sg)
 ├── hawker_coordinator.py   # HawkerClosureCoordinator: NEA hawker centre cleaning/works dates
 ├── carpark_coordinator.py  # CarparkCoordinator: HDB lot availability + carpark info (SVY21→WGS84)
 ├── taxi_coordinator.py     # TaxiAvailabilityCoordinator: free taxis island-wide, counted near home
@@ -879,6 +879,34 @@ beaches via `BEACHES` patterns (Sentosa = Siloso/Palawan/Tanjong); each beach's 
 worst area (`BAND_OPTIONS` normal < elevated < high < advisory), centre = mean of its points.
 On by default (official NEA, one page every 6 h); sensors (`beach_water_quality`, name `{beach}`,
 unique id `{entry_id}_beach_<key>` → `sensor.beaches_east_coast`) added as beaches appear.
+
+## How the Weather Warnings and Tide Coordinators Work (weather.gov.sg)
+
+NEA's December 2026 redesign dropped `/api/Warning/GetAllWarning` and the tide-timings page; both
+now link to the Meteorological Service Singapore (MSS) site, a WordPress theme whose pages load
+data by **POST**ing to `wp-content/themes/wiptheme/page-functions/*.php`.
+
+`warning_coordinator.py` POSTs (no body) to `functions-ajax-warningbar.php` every **5 minutes**:
+JSON `[{"warnings": [...], "advs": [...]}]`, `[]` when quiet. Items have `id`, `module`
+(`MODULES`: H heavy rain, R earthquake/tsunami, V volcanic, Z haze, T tropical cyclone, D heat
+stress, O other, S notice), `content` (HTML) and `show` (false = hidden, skipped). Only those
+fields are confirmed (from the page's script; the bar was empty when this was written), so
+`issued`/`expires` are read from a few plausible keys when present. The five categories in
+`_ALWAYS_LISTED` are always in `advisories` (inactive when absent), keeping the old categories.
+A non-list or non-JSON answer raises `UpdateFailed`. The latest earthquake comes from
+`SEISMIC_URL` (the page's `initMap()` embeds `var seisms = [...]` for `"most_recent"`: magnitude,
+`detection_datetime` in SGT, region, depth, lat/long, azimuth/distance, assessment), read at most
+every `SEISMIC_INTERVAL` (30 min) and **soft**: a failure keeps the previous one.
+`sensor.nea_latest_earthquake` = that magnitude, else the one in an active R advisory's text.
+Fixture: `tests/fixtures/mss_seismic.html` (real page, trimmed to `initMap()`).
+
+`tide_coordinator.py` POSTs `smt_year=2026&smt_month=December` to
+`functions-sun-moon-tide-ajax.php` for this month and next (next is soft) every **24 hours**.
+The answer is a `<thead>/<tbody>` fragment: a day's first row has 9 cells (day, sun rise/set,
+moon rise/set/fraction, then time `5.00 am`, height `2.7 m`, `H`/`L`), its other tides 3-cell
+rows. Year and month come from the request. Fixtures: `tests/fixtures/mss_tides_2026_12.html`,
+`mss_tides_2027_01.html` (real answers); `tests_ha` answers the current month empty and next
+month with January so the next tide is fixed whatever the date.
 
 ## How the Rain Radar Coordinator Works
 

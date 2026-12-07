@@ -236,16 +236,18 @@ async def test_setup_creates_entities_and_unloads(
     assert advisories.attributes["active_categories"] == ["Earthquake"]
     earthquake = hass.states.get("sensor.nea_latest_earthquake")
     assert earthquake is not None
-    assert earthquake.state == "6.0"
+    # The seismic page's latest earthquake, not the advisory's 6.0.
+    assert earthquake.state == "5.1"
+    assert earthquake.attributes["region"] == "Savu Sea"
     assert hass.states.get("binary_sensor.nea_heavy_rain_warning").state == "off"
 
     next_tide = hass.states.get("sensor.nea_next_tide")
     assert next_tide is not None
     assert next_tide.state == "high"
-    assert next_tide.attributes["height_m"] == 2.6
+    assert next_tide.attributes["height_m"] == 2.8
     tide_level = hass.states.get("sensor.nea_next_tide_level")
     assert tide_level is not None
-    assert tide_level.state == "2.6"
+    assert tide_level.state == "2.8"
 
     hawker = hass.states.get("calendar.hawker_centres_closures")
     assert hawker is not None

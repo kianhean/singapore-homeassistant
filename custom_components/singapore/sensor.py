@@ -106,7 +106,7 @@ from .traffic_incidents_coordinator import TrafficIncidentsCoordinator
 from .train_coordinator import TRAIN_LINES, TrainStatusCoordinator
 from .train_crowd_coordinator import CROWD_LEVEL_OPTIONS, TrainCrowdCoordinator
 from .uv_coordinator import UV_EXPOSURE_OPTIONS, UvCoordinator, uv_exposure
-from .warning_coordinator import WeatherWarningsCoordinator
+from .warning_coordinator import SEISMIC_URL, WeatherWarningsCoordinator
 from .wbgt_coordinator import HEAT_STRESS_OPTIONS, WbgtCoordinator
 from .weather_coordinator import SingaporeWeatherCoordinator
 
@@ -1150,16 +1150,36 @@ class SingaporeLatestEarthquakeSensor(_BaseWeatherWarningsSensor):
     def extra_state_attributes(self) -> dict:
         if self.coordinator.data is None:
             return {}
-        eq = self.coordinator.data.earthquake
-        if eq is None:
+        data = self.coordinator.data
+        eq = data.earthquake
+        latest = data.latest_earthquake
+        if eq is None and latest is None:
             return {"source": "NEA"}
-        return {
-            "advisory": eq.text,
-            "issued": eq.issued.isoformat() if eq.issued else None,
-            "expires": eq.expires.isoformat() if eq.expires else None,
-            "url": eq.link,
+        active = eq if eq is not None and eq.active else None
+        attrs: dict = {
+            "advisory": active.text if active else (latest and latest.assessment),
+            "issued": (
+                active.issued.isoformat()
+                if active and active.issued
+                else latest.detected.isoformat()
+                if latest and latest.detected
+                else None
+            ),
+            "expires": active.expires.isoformat()
+            if active and active.expires
+            else None,
+            "url": (eq.link if eq else None) or SEISMIC_URL,
             "source": "NEA",
         }
+        if latest is not None:
+            attrs |= {
+                "region": latest.region,
+                "location": latest.location,
+                "depth_km": latest.depth_km,
+                "latitude": latest.latitude,
+                "longitude": latest.longitude,
+            }
+        return attrs
 
 
 class _BaseTideSensor(SingaporeEntity[TideCoordinator], SensorEntity):

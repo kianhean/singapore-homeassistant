@@ -1,7 +1,10 @@
-"""Tests for the NEA weather warnings and regional advisories coordinator and entities."""
+"""Tests for the MSS/NEA weather warnings and regional advisories coordinator and entities."""
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import aiohttp
@@ -16,128 +19,223 @@ from custom_components.singapore.sensor import (
     SingaporeWeatherAdvisoriesSensor,
 )
 from custom_components.singapore.warning_coordinator import (
+    SEISMIC_URL,
+    WARNINGS_URL,
     WeatherWarningsCoordinator,
+    _parse_seismic,
     _parse_warnings,
 )
 
 _PATCH_SESSION = (
     "custom_components.singapore.warning_coordinator.async_get_clientsession"
 )
+_SGT = timezone(timedelta(hours=8))
+# The real seismic page (fetched 2026-12-07), trimmed to its initMap() script.
+SEISMIC_HTML = (Path(__file__).parent / "fixtures" / "mss_seismic.html").read_text()
 
+# The warning bar answered [] while this was written; this follows the fields the
+# page's own script reads (module, content, show, id). Times are not confirmed.
 _SAMPLE_PAYLOAD = [
     {
-        "title": "Heavy Rain",
-        "warning": "NIL",
-        "link": "/weather/rain-areas",
-        "issuedDateTime": "2026-11-18T16:37:00",
-        "expiryDateTime": "2026-11-18T18:37:00",
-        "viewMore": False,
-        "lastModifiedDateTime": "2026-11-18T16:37:01Z",
-        "sequence": 0,
-        "openNewTab": "_self",
-        "issueText": None,
-    },
-    {
-        "title": "Earthquake",
-        "warning": (
-            "[Updated at 12.10 pm 18 Nov 2026]\n"
-            "A 6.0 magnitude earthquake was detected in Papua New Guinea Region, "
-            "approximately 4806 km E of Singapore."
-        ),
-        "link": "/weather/regional-earthquake-and-tsunami-alert",
-        "issuedDateTime": "2026-11-18T12:10:00",
-        "expiryDateTime": "2026-11-18T18:10:00",
-        "viewMore": False,
-        "lastModifiedDateTime": "2026-11-18T04:12:45Z",
-        "sequence": 1,
-        "openNewTab": "_self",
-        "issueText": None,
-    },
-    {
-        "title": "Volcanic",
-        "warning": "Ash plume observed.<br><br>Not expected to affect Singapore.",
-        "link": "/weather/regional-volcanic-eruptions",
-        "issuedDateTime": "2026-05-12T16:14:00",
-        "expiryDateTime": "2026-05-14T16:14:00",
-    },
-    {
-        "title": "Haze",
-        "warning": None,
-        "link": None,
-        "issuedDateTime": "0001-01-01T00:00:00",
-        "expiryDateTime": "0001-01-01T00:00:00",
-    },
+        "warnings": [
+            {
+                "id": "101",
+                "module": "H",
+                "content": "Heavy rain warning: thundery showers over "
+                "<b>northern</b> areas &amp; Woodlands.",
+                "show": True,
+                "issued_datetime": "2026-12-07 16:30:00",
+                "expiry_datetime": "2026-12-07 18:00:00",
+            },
+            {"id": "102", "module": "Z", "content": "Hidden", "show": False},
+        ],
+        "advs": [
+            {
+                "id": "201",
+                "module": "R",
+                "content": "A magnitude 6.4 earthquake occurred in northern Sumatra.",
+                "show": True,
+            },
+            {"id": "202", "module": "V", "content": "Ash plume.", "show": True},
+            {"id": "203", "module": "V", "content": "Second eruption.", "show": True},
+            {"id": "204", "module": "D", "content": "High heat stress.", "show": True},
+            {"id": "205", "module": "T", "content": "NIL", "show": True},
+            "junk",
+        ],
+    }
 ]
 
 
 def test_parse_warnings():
     data = _parse_warnings(_SAMPLE_PAYLOAD)
-    assert set(data.advisories) == {"Heavy Rain", "Earthquake", "Volcanic", "Haze"}
-    assert data.heavy_rain is not None
-    assert data.heavy_rain.active is False
-    assert data.heavy_rain.text is None
-    assert data.heavy_rain.link == "https://www.nea.gov.sg/weather/rain-areas"
+    assert list(data.advisories) == [
+        "Heavy Rain",
+        "Earthquake",
+        "Volcanic",
+        "Haze",
+        "Tropical Cyclone",
+        "Heat Stress",
+    ]
+    rain = data.heavy_rain
+    assert rain is not None and rain.active is True
+    assert rain.text == (
+        "Heavy rain warning: thundery showers over northern areas & Woodlands."
+    )
+    assert rain.issued == datetime(2026, 12, 7, 16, 30, tzinfo=_SGT)
+    assert rain.expires == datetime(2026, 12, 7, 18, 0, tzinfo=_SGT)
+    assert rain.link == "https://www.weather.gov.sg/warning-heavy-rain/"
+    assert data.advisories["Haze"].active is False  # show: false
+    assert data.advisories["Tropical Cyclone"].active is False  # "NIL"
+    assert data.advisories["Volcanic"].text == "Ash plume. | Second eruption."
+    assert data.advisories["Earthquake"].issued is None
+    assert [a.category for a in data.active_advisories] == [
+        "Heavy Rain",
+        "Earthquake",
+        "Volcanic",
+        "Heat Stress",
+    ]
+    # No seismic page yet: the magnitude comes from the advisory text.
+    assert data.earthquake_magnitude == 6.4
 
-    assert len(data.active_advisories) == 2
-    assert data.earthquake is not None
-    assert data.earthquake.active is True
-    assert data.earthquake_magnitude == 6.0
-    assert "<br>" not in (data.advisories["Volcanic"].text or "")
-    assert data.advisories["Haze"].issued is None
+
+def test_parse_no_warnings():
+    data = _parse_warnings([])
+    assert len(data.advisories) == 5
+    assert data.active_advisories == []
+    assert data.heavy_rain is not None and data.heavy_rain.active is False
+    assert data.earthquake_magnitude is None
+    # An unknown module is kept under its own code.
+    odd = _parse_warnings([{"warnings": [{"module": "Q", "content": "New"}]}])
+    assert odd.advisories["Q"].active is True
+    assert odd.advisories["Q"].link is None
 
 
-@pytest.mark.parametrize("bad", [{}, [], [{"warning": "x"}]])
+@pytest.mark.parametrize("bad", [{}, None, "x", ["x"]])
 def test_parse_bad_payload_raises(bad):
     with pytest.raises(UpdateFailed):
         _parse_warnings(bad)
 
 
-def _response(status: int = 200, payload=None):
+def test_parse_seismic():
+    quake = _parse_seismic(SEISMIC_HTML)
+    assert quake is not None
+    assert quake.magnitude == 5.1
+    assert quake.region == "Savu Sea"
+    assert quake.detected == datetime(2026, 12, 7, 1, 33, tzinfo=_SGT)
+    assert quake.location == "205 km SSE of Ende, 2429 km ESE of Singapore"
+    assert quake.depth_km == 10.0
+    assert (quake.latitude, quake.longitude) == (-10.58, 122.3)
+    assert quake.assessment == "No reports of tremors. Nil tsunami advisory."
+
+
+def _seismic_page(seisms: str) -> str:
+    return f'if ("most_recent" == str) {{ var seisms = {seisms};'
+
+
+def test_parse_seismic_edge_cases():
+    assert _parse_seismic(_seismic_page("[]")) is None
+    assert _parse_seismic(_seismic_page('["x", {"magnitude": "?"}]')) is None
+    with pytest.raises(UpdateFailed, match="no earthquake list"):
+        _parse_seismic("<html>redesigned</html>")
+    with pytest.raises(UpdateFailed, match="not JSON"):
+        _parse_seismic(_seismic_page("[{oops}]"))
+
+
+def _response(status: int = 200, text: str = ""):
     response = AsyncMock()
     response.status = status
-    response.json = AsyncMock(return_value=payload)
+    response.text = AsyncMock(return_value=text)
     response.__aenter__ = AsyncMock(return_value=response)
     response.__aexit__ = AsyncMock(return_value=False)
     return response
 
 
+def _hass():
+    hass = MagicMock()
+
+    async def _exec(fn, *args):
+        return fn(*args)
+
+    hass.async_add_executor_job = _exec
+    return hass
+
+
+def _session(warnings=_SAMPLE_PAYLOAD, seismic=SEISMIC_HTML):
+    session = MagicMock()
+    session.post = MagicMock(return_value=_response(text=json.dumps(warnings)))
+    session.get = MagicMock(return_value=_response(text=seismic))
+    return session
+
+
+@pytest.mark.asyncio
+async def test_coordinator_reads_warnings_and_the_latest_earthquake():
+    session = _session()
+    coordinator = WeatherWarningsCoordinator(_hass())
+    clock = "custom_components.singapore.warning_coordinator.time.monotonic"
+    with patch(_PATCH_SESSION, return_value=session), patch(clock, return_value=0):
+        data = await coordinator._async_update_data()
+    assert session.post.call_args.args[0] == WARNINGS_URL
+    assert session.get.call_args.args[0] == SEISMIC_URL
+    assert data.heavy_rain.active is True
+    # The seismic page wins over the advisory text.
+    assert data.earthquake_magnitude == 5.1
+
+    # The seismic page is read at most every 30 minutes...
+    with patch(_PATCH_SESSION, return_value=session), patch(clock, return_value=600):
+        data = await coordinator._async_update_data()
+    assert session.get.call_count == 1
+    assert data.latest_earthquake.region == "Savu Sea"
+
+    # ...and a failure there keeps the previous earthquake.
+    session.get = MagicMock(side_effect=aiohttp.ClientError("down"))
+    with patch(_PATCH_SESSION, return_value=session), patch(clock, return_value=2000):
+        data = await coordinator._async_update_data()
+    assert data.latest_earthquake.region == "Savu Sea"
+    session.get = MagicMock(return_value=_response(text="<html>new</html>"))
+    with patch(_PATCH_SESSION, return_value=session), patch(clock, return_value=2100):
+        data = await coordinator._async_update_data()
+    assert data.latest_earthquake.magnitude == 5.1
+
+
 @pytest.mark.asyncio
 async def test_coordinator_fetch_and_fallback():
-    session = MagicMock()
-    session.get = MagicMock(return_value=_response(payload=_SAMPLE_PAYLOAD))
-    coordinator = WeatherWarningsCoordinator(MagicMock())
+    session = _session()
+    coordinator = WeatherWarningsCoordinator(_hass())
     with patch(_PATCH_SESSION, return_value=session):
         await coordinator.async_refresh()
         assert coordinator.last_update_success is True
-        assert coordinator.data.earthquake_magnitude == 6.0
         cached = coordinator.data
 
-        session.get = MagicMock(return_value=_response(status=503))
+        session.post = MagicMock(return_value=_response(status=503))
         await coordinator.async_refresh()
         assert coordinator.last_update_success is True
         assert coordinator.data is cached
 
-        session.get = MagicMock(side_effect=aiohttp.ClientError("down"))
+        session.post = MagicMock(side_effect=aiohttp.ClientError("down"))
         await coordinator.async_refresh()
         assert coordinator.last_update_success is True
         assert coordinator.data is cached
 
-        session.get = MagicMock(return_value=_response(payload={}))
+        session.post = MagicMock(return_value=_response(text="<html>moved</html>"))
+        await coordinator.async_refresh()
+        assert coordinator.last_update_success is False
+
+        session.post = MagicMock(return_value=_response(text="{}"))
         await coordinator.async_refresh()
         assert coordinator.last_update_success is False
 
 
 @pytest.mark.asyncio
 async def test_coordinator_error_without_cache_fails():
-    session = MagicMock()
-    session.get = MagicMock(return_value=_response(status=502))
-    coordinator = WeatherWarningsCoordinator(MagicMock())
+    session = _session()
+    session.post = MagicMock(return_value=_response(status=404))
+    coordinator = WeatherWarningsCoordinator(_hass())
     with patch(_PATCH_SESSION, return_value=session):
         await coordinator.async_refresh()
         assert coordinator.last_update_success is False
 
-    session.get = MagicMock(side_effect=TimeoutError("timeout"))
-    coordinator2 = WeatherWarningsCoordinator(MagicMock())
+    session.post = MagicMock(side_effect=TimeoutError("timeout"))
+    coordinator2 = WeatherWarningsCoordinator(_hass())
     with patch(_PATCH_SESSION, return_value=session):
         await coordinator2.async_refresh()
         assert coordinator2.last_update_success is False
@@ -151,31 +249,49 @@ def test_warning_entities():
 
     adv = SingaporeWeatherAdvisoriesSensor(coord, "e1")
     assert adv.unique_id == "e1_weather_advisories"
-    assert adv.native_value == 2
-    assert adv.extra_state_attributes["active_categories"] == ["Earthquake", "Volcanic"]
+    assert adv.native_value == 4
+    assert adv.extra_state_attributes["active_categories"] == [
+        "Heavy Rain",
+        "Earthquake",
+        "Volcanic",
+        "Heat Stress",
+    ]
 
     eq = SingaporeLatestEarthquakeSensor(coord, "e1")
     assert eq.unique_id == "e1_latest_earthquake"
-    assert eq.native_value == 6.0
-    assert "Papua New Guinea" in eq.extra_state_attributes["advisory"]
+    assert eq.native_value == 6.4
+    attrs = eq.extra_state_attributes
+    assert "northern Sumatra" in attrs["advisory"]
+    assert attrs["url"] == SEISMIC_URL
+    assert "region" not in attrs
+
+    # With the seismic page: magnitude and details of the latest earthquake,
+    # while the active advisory's text stays the advisory.
+    data.latest_earthquake = _parse_seismic(SEISMIC_HTML)
+    assert eq.native_value == 5.1
+    attrs = eq.extra_state_attributes
+    assert "northern Sumatra" in attrs["advisory"]
+    assert attrs["region"] == "Savu Sea"
+    assert attrs["depth_km"] == 10.0
+    assert attrs["latitude"] == -10.58
+
+    # No advisory: the assessment and detection time.
+    coord.data = quiet = _parse_warnings([])
+    quiet.latest_earthquake = data.latest_earthquake
+    attrs = eq.extra_state_attributes
+    assert attrs["advisory"] == "No reports of tremors. Nil tsunami advisory."
+    assert attrs["issued"] == "2026-12-07T01:33:00+08:00"
+    assert attrs["expires"] is None
 
     rain = SingaporeHeavyRainWarningBinarySensor(coord, "e1")
     assert rain.unique_id == "e1_heavy_rain_warning"
     assert rain.is_on is False
     assert rain.extra_state_attributes["warning"] is None
 
-    # Active heavy rain warning
-    active_payload = [
-        {
-            "title": "Heavy Rain",
-            "warning": "Moderate to heavy thundery showers expected over northern areas.",
-            "issuedDateTime": "2026-11-21T10:00:00",
-            "expiryDateTime": "2026-11-21T11:30:00",
-        }
-    ]
-    coord.data = _parse_warnings(active_payload)
+    coord.data = data
     assert rain.is_on is True
     assert "thundery showers" in rain.extra_state_attributes["warning"]
+    assert rain.extra_state_attributes["expires"] == "2026-12-07T18:00:00+08:00"
 
     coord.data = None
     assert adv.native_value is None

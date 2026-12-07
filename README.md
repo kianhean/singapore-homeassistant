@@ -582,8 +582,8 @@ What the integration can't do, mostly because of what the sources publish:
 | [data.gov.sg / NEA](https://data.gov.sg/datasets/d_418e9ac3414fd927b7405631e0a7bc82/view) | Rain radar images (70 / 240 / 480 km) | Every 5 min |
 | [data.gov.sg / NEA](https://api-open.data.gov.sg/v2/real-time/api/pm25) | Hourly PM2.5 | Every 15 min |
 | [data.gov.sg / NEA](https://api-open.data.gov.sg/v2/real-time/api/weather?api=wbgt) | Wet Bulb Globe Temperature (heat stress) | Every 15 min |
-| [NEA](https://www.nea.gov.sg/weather) | Weather warnings & regional earthquake/volcanic advisories | Every 5 min |
-| [NEA](https://www.nea.gov.sg/corporate-functions/weather/tide-timings) | Tide timings | Every 24 h |
+| [MSS (NEA)](https://www.weather.gov.sg/warning-heavy-rain/) | Weather warnings & regional earthquake/volcanic advisories | Every 5 min (latest earthquake every 30 min) |
+| [MSS (NEA)](https://www.weather.gov.sg/weather-astronomical-and-tidal-information-monthly-data/) | Tide timings (MPA predictions) | Every 24 h |
 | [data.gov.sg / NEA](https://data.gov.sg/datasets/d_bda4baa634dd1cc7a6c7cad5f19e2d68/view) | Hawker centre closure dates | Every 24 h |
 | [data.gov.sg / HDB](https://data.gov.sg/datasets/d_ca933a644e55d34fe21f28b8052fac63/view) | Carpark availability (opt-in) | Every 5 min (carpark details daily) |
 | [data.gov.sg / LTA](https://data.gov.sg/datasets/d_e25662f1a062dd046453926aa284ba64/view) | Taxi availability (opt-in) | Every 5 min |
