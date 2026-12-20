@@ -195,6 +195,7 @@ async def async_setup_entry(
             SingaporeWindSpeedSensor(weather, eid),
             SingaporeWindBearingSensor(weather, eid),
             SingaporeRainfallSensor(weather, eid),
+            SingaporeRainfallNearbySensor(weather, eid),
         ]
     if (train := data.train) is not None:
         entities.append(SingaporeTrainStatusSensor(train, eid))
@@ -564,6 +565,37 @@ class SingaporeRainfallSensor(_BaseWeatherReadingSensor):
         if self.coordinator.data is None:
             return None
         return self.coordinator.data.readings.precipitation
+
+
+class SingaporeRainfallNearbySensor(_BaseWeatherReadingSensor):
+    """Heaviest rainfall among the gauges within RAIN_RADIUS_KM of home."""
+
+    _metric_key = "precipitation"
+    _attr_translation_key = "rainfall_nearby"
+    _attr_device_class = SensorDeviceClass.PRECIPITATION
+    _attr_native_unit_of_measurement = UNIT_RAINFALL
+
+    def __init__(self, coordinator: SingaporeWeatherCoordinator, entry_id: str) -> None:
+        super().__init__(coordinator, entry_id, "rainfall_nearby")
+
+    @property
+    def native_value(self) -> float | None:
+        if self.coordinator.data is None:
+            return None
+        nearby = self.coordinator.data.readings.rain_nearby
+        return None if nearby is None else nearby.value
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        attrs: dict = {"source": "data.gov.sg / NEA (collection 1459)"}
+        data = self.coordinator.data
+        if data is not None and (nearby := data.readings.rain_nearby) is not None:
+            attrs["station"] = nearby.name
+            attrs["station_id"] = nearby.station_id
+            attrs["distance_km"] = round(nearby.distance_km, 2)
+            attrs["radius_km"] = nearby.radius_km
+            attrs["stations_in_radius"] = nearby.stations
+        return attrs
 
 
 class SingaporeTrainStatusSensor(SingaporeEntity[TrainStatusCoordinator], SensorEntity):

@@ -107,17 +107,17 @@ async def test_startup_burst_stays_under_the_measured_limit(datagov_time):
         starts.append(now)
 
     # Startup: weather (3), PSI + hourly PM2.5, UV, WBGT, flood, lightning,
-    # radar (3), dengue = 13.
-    for _ in range(13):
+    # radar (3), dengue, 5 realtime readings = 18.
+    for _ in range(18):
         await request()
     # Then every 2 minutes flood + lightning, every 5 minutes 3 radar ranges,
-    # every 10 minutes 3 weather forecasts, every 15 minutes PSI + PM2.5, UV
+    # every 10 minutes 3 weather forecasts + 5 readings, every 15 minutes PSI + PM2.5, UV
     # and WBGT, all landing on the same tick.
     for minute in range(1, 31):
         burst = (
             (2 if minute % 2 == 0 else 0)
             + (3 if minute % 5 == 0 else 0)
-            + (3 if minute % 10 == 0 else 0)
+            + (8 if minute % 10 == 0 else 0)
             + (4 if minute % 15 == 0 else 0)
         )
         datagov_time["now"] += 60

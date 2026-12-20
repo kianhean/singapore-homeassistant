@@ -93,6 +93,9 @@
       "rainfall": {
         "name": "Hujan"
       },
+      "rainfall_nearby": {
+        "name": "Hujan maksimum berdekatan"
+      },
       "train_status": {
         "name": "Status",
         "state": {
