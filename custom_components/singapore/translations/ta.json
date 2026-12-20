@@ -148,6 +148,12 @@
       "nearest_dengue_cluster": {
         "name": "அருகிலுள்ள டெங்கு தொகுப்பு"
       },
+      "hawker_closed_today": {
+        "name": "இன்று மூடப்படும் அருகிலுள்ளது"
+      },
+      "hawker_closed_tomorrow": {
+        "name": "நாளை மூடப்படும் அருகிலுள்ளது"
+      },
       "lightning_strikes": {
         "name": "மின்னல் தாக்குதல்கள்"
       },

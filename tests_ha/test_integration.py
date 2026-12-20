@@ -245,6 +245,12 @@ async def test_setup_creates_entities_and_unloads(
     assert hawker is not None
     assert hawker.attributes["message"] == "Adam Road Food Centre closed (cleaning)"
     assert hawker.attributes["location"] == "2, Adam Road, Singapore 289876"
+    # The canned closures are next year, so nothing is closed today or tomorrow.
+    for day in ("today", "tomorrow"):
+        closed = hass.states.get(f"sensor.hawker_centres_nearest_closed_{day}")
+        assert closed is not None
+        assert closed.state == "unknown"
+        assert closed.attributes["closed"] == []
 
     # Carparks and taxis are opt-in: off on a fresh install.
     assert entry.runtime_data.carpark is None

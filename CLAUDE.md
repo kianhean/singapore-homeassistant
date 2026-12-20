@@ -525,7 +525,7 @@ with my.home-assistant.io import buttons (which point at `main`). Each sets
 as a text input (default `notify.notify`). Template triggers must read inputs through
 `trigger_variables` (plain `variables` are evaluated after the trigger). Blueprints:
 lightning_nearby, mrt_line_disruption, flood_alert, haze_purifier, coe_results,
-rain_forecast (weather entity turns wet), uv_high, dengue_nearby, holiday_tomorrow
+hawker_closed_nearby, rain_forecast (weather entity turns wet), uv_high, dengue_nearby, holiday_tomorrow
 (`calendar.get_events` for tomorrow at a set time), sp_bill (new bill + due-date reminder;
 blueprint variables are stored as plain values, so a date must be re-parsed in each template). `tests_ha/test_blueprints.py` loads each one
 with `use_blueprint` and drives sensor states, so it runs on every HA version in the CI
@@ -759,6 +759,14 @@ first refresh). Each row has `q{1..4}_cleaningstartdate/enddate` + `remarks_q{n}
 records raises `UpdateFailed`. `calendar.hawker_centres_closures` (device *Hawker Centres*)
 shows the closures of the `NEAREST_CENTRES` (5) centres nearest home (centres without a
 location are skipped), all-day, with HA's exclusive end, the address as `location`.
+The dataset lists markets too (Tiong Bahru Market, Geylang Serai Market, ...), so "markets
+closed for washing" needs no second source. `sensor.hawker_centres_nearest_closed_today` /
+`_tomorrow` (`SingaporeHawkerClosedSensor`, km, `HawkerData.closed_on(day, lat, lon)`)
+look at **every** centre, not just the five: state = distance to the nearest closed one
+(unknown when none), `closed` = nearest `HAWKER_CLOSED_LISTED` (10). "Today" is the Singapore
+date; the sensor reschedules itself at SGT midnight (`async_track_point_in_utc_time`) so it
+rolls over without a poll. Blueprint `hawker_closed_nearby` reads these (daily time trigger,
+radius input; quarterly cleaning only unless `include_other_works`).
 
 ## How the HDB Carpark Coordinator Works (opt-in)
 

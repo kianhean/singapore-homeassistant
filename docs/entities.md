@@ -497,11 +497,19 @@ Reports the next high or low tide and its predicted height in metres on the *NEA
 ## Hawker centre closures
 
 Updated every 24 hours from [NEA's hawker centre closure dates via data.gov.sg](https://data.gov.sg/datasets/d_bda4baa634dd1cc7a6c7cad5f19e2d68/view).
-A calendar with all-day events for the quarterly cleaning and other works (repairs,
-redecoration) of the **five hawker centres nearest your home location**, on a *Hawker Centres*
-device. Each event is named like *Adam Road Food Centre closed (cleaning)*, with the
-address as its location and NEA's remarks as its description. Dates NEA hasn't fixed yet
-("TBC") are left out until it publishes them.
+NEA's list covers hawker centres and markets alike (Tiong Bahru Market, Chinatown Complex
+Market and so on). On a *Hawker Centres* device you get:
+
+- A calendar with all-day events for the quarterly cleaning ("washing") and other works
+  (repairs, redecoration) of the **five centres nearest your home location**. Each event is
+  named like *Adam Road Food Centre closed (cleaning)*, with the address as its location and
+  NEA's remarks as its description.
+- Two distance sensors for **every** centre island-wide: the distance from home to the nearest
+  centre closed today, and to the nearest closed tomorrow. They are unknown when nothing is
+  closed, so an automation can trigger on "below N km" (see the *Market closed for cleaning*
+  blueprint). Dates follow the Singapore calendar and roll over at midnight.
+
+Dates NEA hasn't fixed yet ("TBC") are left out until it publishes them.
 
 <details>
 <summary>Entities and attributes</summary>
@@ -509,9 +517,16 @@ address as its location and NEA's remarks as its description. Dates NEA hasn't f
 | Entity ID | Name |
 |-----------|------|
 | `calendar.hawker_centres_closures` | Hawker Centres Closures |
+| `sensor.hawker_centres_nearest_closed_today` | Hawker Centres Nearest Closed Today (km) |
+| `sensor.hawker_centres_nearest_closed_tomorrow` | Hawker Centres Nearest Closed Tomorrow (km) |
 
-Attributes: `centres` (the five centres, each with `name`, `address` and `distance_km`) and
-`source`.
+Calendar attributes: `centres` (the five centres, each with `name`, `address` and
+`distance_km`) and `source`.
+
+Sensor state: kilometres from your HA home location to the nearest centre closed that day
+(unknown when none). Attributes: `date`, the nearest one's `name`, `address`, `kind`
+(`cleaning` / `other_works`), `until` (its last closed day) and `remarks`, `closed_count`, and
+`closed`, the nearest ten closed centres each with `name`, `distance_km`, `kind` and `until`.
 
 </details>
 

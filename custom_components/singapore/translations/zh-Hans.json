@@ -148,6 +148,12 @@
       "nearest_dengue_cluster": {
         "name": "最近的骨痛热症病例群"
       },
+      "hawker_closed_today": {
+        "name": "今天最近的休市地点"
+      },
+      "hawker_closed_tomorrow": {
+        "name": "明天最近的休市地点"
+      },
       "lightning_strikes": {
         "name": "雷击次数"
       },
