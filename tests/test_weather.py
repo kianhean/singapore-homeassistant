@@ -364,3 +364,13 @@ def test_map_condition_logs_an_unknown_text_once(caplog):
     assert [r.getMessage() for r in caplog.records].count(
         "Unmapped NEA forecast text: 'Sandstorm Advisory'"
     ) == 1
+
+
+def test_map_condition_clear_night_when_sun_is_down(monkeypatch):
+    from custom_components.singapore import weather as w
+
+    monkeypatch.setattr(w, "is_up", lambda hass, when=None: False)
+    assert w._map_condition("Fair", object()) == "clear-night"
+    assert w._map_condition("Fair and Warm", object()) == "clear-night"
+    assert w._map_condition("Fair", None) == "sunny"
+    assert w._map_condition("Light Showers", object()) == "rainy"
