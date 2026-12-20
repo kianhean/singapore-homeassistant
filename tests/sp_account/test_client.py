@@ -66,6 +66,7 @@ from .conftest import (
     FixtureTransport,
     billed_totals_from_charts_payload,
     fixture_client,
+    gas_only_transport,
     load_fixture,
 )
 
@@ -818,7 +819,7 @@ def test_empty_gas_does_not_fail_fetch() -> None:
 
 
 def test_gas_only_charts_return_gas_series() -> None:
-    client = fixture_client(FixtureTransport(charts_fixture="jarvis_charts_gas.json"))
+    client = fixture_client(gas_only_transport())
     usage = client.fetch_usage()
     assert usage.electricity is None
     assert usage.water is None
@@ -864,6 +865,19 @@ def test_new_account_without_bills_still_reads_ami() -> None:
     assert usage.ami_hourly
     assert usage.ami_daily
     assert JARVIS_AMI_PATH in {urlparse_path(req.url) for req in transport.requests}
+
+
+def test_billed_water_without_billed_electricity_still_reads_ami() -> None:
+    """An OEM retailer's premise has billed water but no ``elec`` series."""
+    transport = FixtureTransport(charts_fixture="jarvis_charts_water_only.json")
+
+    usage = fixture_client(transport).fetch_usage()
+
+    assert usage.water is not None
+    assert usage.electricity is not None
+    assert usage.electricity.periods == ()
+    assert usage.ami_hourly
+    assert usage.ami_daily
 
 
 def test_drop_future_removes_padded_days() -> None:

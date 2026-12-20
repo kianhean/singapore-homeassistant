@@ -70,6 +70,7 @@ from .conftest import (
     FixtureTransport,
     billed_totals_from_charts_payload,
     fixture_client,
+    gas_only_transport,
     load_fixture,
 )
 
@@ -307,7 +308,7 @@ def test_ppms_credit_sensor_appears_only_when_enrolled() -> None:
 
 
 def test_gas_only_charts_yield_gas_sensors() -> None:
-    client = fixture_client(FixtureTransport(charts_fixture="jarvis_charts_gas.json"))
+    client = fixture_client(gas_only_transport())
     usage = client.fetch_usage()
     by_key = {spec.key: spec for spec in sensors_from_usage(usage, FIXED_NOW)}
     assert SENSOR_KEY_ELECTRICITY not in by_key
