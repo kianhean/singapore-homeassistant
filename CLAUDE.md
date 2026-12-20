@@ -41,6 +41,8 @@ custom_components/singapore/
 ├── mall_carpark_coordinator.py # MallCarparkCoordinator: LTA DataMall CarParkAvailabilityv2 malls (opt-in, LTA key)
 ├── prayer_coordinator.py   # PrayerTimesCoordinator: MUIS prayer timetable via data.gov.sg CKAN (opt-in)
 ├── pump_coordinator.py     # PumpPriceCoordinator: Caltex/SPC/Shell pump prices from their own sites (opt-in)
+├── erp_coordinator.py      # ErpCoordinator + charge/next-change logic: bundled ERP rate table (opt-in, no requests)
+├── erp_rates.json          # LTA ERP base rates + gantry positions, built by scripts/build_erp_rates.py
 ├── beach_coordinator.py    # BeachWaterQualityCoordinator: NEA weekly beach Enterococcus bands
 ├── radar_coordinator.py    # RadarCoordinator: NEA rain radar PNGs (70/240/480 km)
 ├── radar_image.py          # Pure-Pillow compositing of radar onto NEA base maps (BASEMAPS) + GIF loops
@@ -101,6 +103,7 @@ tests/
 ├── test_mall_carpark_coordinator.py # DataMall carpark rows, name/ID matching, nearest, paging, sensors
 ├── test_prayer_coordinator.py   # MUIS rows (12-hour pre-2026, 24-hour), next prayer, timer, sensors
 ├── test_pump_coordinator.py     # Caltex/SPC/Shell parsers (tests/fixtures: real trimmed pages + sheet), fallback
+├── test_erp_coordinator.py      # Bundled table, charge/next change, zone choice, coordinator staleness, sensors
 ├── test_beach_coordinator.py    # NEA beach page RSC (tests/fixtures/nea_beach_water_quality.html), worst band, sensors
 ├── test_sp_account.py           # SP account coordinator, sensors, flow helpers, reload listener
 ├── test_sp_account_insights.py  # Derived SP sensors, account calendar, peer (similar homes) statistics
@@ -187,6 +190,7 @@ class SingaporeData:
     capitaland: CapitaLandCarparkCoordinator | None  # opt-in (off by default)
     train_crowd / ev_chargers / mall_carpark: ... | None  # opt-in, need the LTA key
     prayer: PrayerTimesCoordinator | None  # opt-in (off by default)
+    erp: ErpCoordinator | None  # opt-in (off by default)
     sp_accounts: dict[str, SpAccountCoordinator]  # keyed by subentry id
     options: dict  # the options this setup used; a change reloads the entry
     def coordinators(self) -> dict[str, DataUpdateCoordinator]: ...  # enabled ones
@@ -229,6 +233,9 @@ Platforms read it via `entry.runtime_data.<coordinator>` (see `sensor.py`, `weat
   `NEAREST_CARPARKS` (3) carparks nearest `hass.config` home that report availability.
   `async_remove_stale` drops carpark sensors whose number left the list (only when a list is
   set: in nearest mode the set isn't known until the first poll).
+- `erp_zones` — optional text for the opt-in ERP source: gantry numbers or name/road parts, comma or
+  semicolon separated (`erp_zone_terms(entry)`; see "How the ERP Rates Work"). Empty → the nearest
+  3 charging zones. Sensors for zones that left the list are dropped by `async_setup_erp_sensors`.
 - `polling` — `normal` / `reduced`. Each coordinator passes
   `update_interval=scaled_interval(config_entry, UPDATE_INTERVAL)`; reduced multiplies
   sub-hourly intervals by 3 (daily/6-hourly ones are unchanged).
@@ -846,6 +853,26 @@ attributes) for the six columns and `next_prayer` (Syuruk, sunrise, excluded; `p
 attribute), on the *Prayer Times* device. `_PrayerSensor` schedules
 `async_track_point_in_utc_time` at `PrayerData.next_change()` (the next time in the table, or SGT
 midnight) so states roll over without a poll.
+
+## How the ERP Rates Work (opt-in)
+
+LTA's `ERPRates` API is gone: DataMall's guide points to a static dataset (`ERP Rates.zip`, a
+PDF base-rate table for cars, taxis and light goods vehicles, revised a few times a year), so
+nothing is fetched at runtime. `scripts/build_erp_rates.py` (`uv run`, pdfplumber) turns that
+PDF plus data.gov.sg's *LTA Gantry (GEOJSON)* (`d_753090823cc9920ac41efaa6530c5893`; a quarter
+of its lines carry no gantry number, so some zones have no position) into
+`custom_components/singapore/erp_rates.json`: per zone (one column of the table, id =
+`g<gantry numbers>`) the non-zero weekday and Saturday bands. **After LTA revises the rates, rerun
+it, commit the JSON and bump the version.** `ErpCoordinator` (daily, no network) loads the file
+in the executor, picks the tracked zones (`erp_zones` option: gantry numbers or name/road parts,
+else the `NEAREST_ERP_ZONES` (3) charging zones nearest home) and raises `UpdateFailed` when the
+table is older than `MAX_RATES_AGE` (150 days): the usual `source_failing_erp` repair then
+tells users to update. `SingaporeErpSensor` works the charge out from the clock (`ErpZone.charge_at`
+/ `next_change`, Singapore time) and a timer rewrites it at the next change or midnight; Sundays
+and public holidays (read from the holiday coordinator when that source is on) are free. Sensors
+are added by `async_setup_erp_sensors`; zones that left the list are dropped from the registry
+there. `tracked` is excluded from diagnostics (it hints where home is). Tests patch the
+coordinator's `_today` (and `MAX_RATES_AGE` in `tests_ha`) so the table's age never breaks CI.
 
 ## How the Pump Price Coordinator Works (opt-in)
 

@@ -71,6 +71,7 @@ async def test_options_form_serializes_over_http(
         "train_crowd_stations",
         "ev_postal_codes",
         "mall_carparks",
+        "erp_zones",
         "fx_currencies",
         "polling",
     ]
@@ -103,6 +104,7 @@ async def test_turning_sources_off_reloads_without_their_entities(
             "capitaland",
             "prayer",
             "pump_prices",
+            "erp",
         ],
         CONF_POLLING: "reduced",
         CONF_API_KEY: "key-123",

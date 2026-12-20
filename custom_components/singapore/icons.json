@@ -390,6 +390,9 @@
       },
       "rainfall_nearby": {
         "default": "mdi:weather-pouring"
+      },
+      "erp_zone": {
+        "default": "mdi:boom-gate"
       }
     },
     "camera": {

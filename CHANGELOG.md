@@ -5,6 +5,17 @@ All notable changes to this integration, newest first. Each entry mirrors a
 is `custom_components/singapore/manifest.json` `version`. Keep this file in step with every
 release (see CLAUDE.md).
 
+## 0.24.0 (2026-12-20)
+- New (opt-in) source **ERP gantry rates (LTA)**: one sensor per ERP zone (gantries that share
+  a schedule) with the charge right now in SGD, the next time it changes and the charge it
+  changes to. Choose zones by gantry number or name under *Configure → ERP zones*, or get the
+  three charging zones nearest home. LTA no longer serves ERP rates through an API, so the base
+  rate table (cars, taxis, light goods vehicles) ships with the integration, built by
+  `scripts/build_erp_rates.py`; no key, no requests. Sundays and public holidays are free; the
+  sensors go unavailable (with a repair) once the shipped table is over 150 days old.
+- Docs: README, `docs/entities.md`, a recipe, the microsite and the example dashboard's
+  *Driving & parking* view cover ERP.
+
 ## 0.23.1 (2026-12-20)
 - Fix: the weather entity's daily forecast now has an entry for today in the evening. NEA's
   4-day outlook starts tomorrow once it's evening, so cards matching today's date found no

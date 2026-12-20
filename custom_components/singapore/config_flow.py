@@ -35,6 +35,7 @@ from .const import (
     CONF_DISABLED_SCHOOL_EVENTS,
     CONF_DISABLED_SOURCES,
     CONF_ENABLED_SOURCES,
+    CONF_ERP_ZONES,
     CONF_EV_POSTAL_CODES,
     CONF_FX_CURRENCIES,
     CONF_LTA_API_KEY,
@@ -58,6 +59,7 @@ from .const import (
     carpark_numbers,
     enabled_school_events,
     enabled_sources,
+    erp_zone_terms,
     ev_postal_codes,
     fx_currencies,
     mall_carpark_terms,
@@ -247,6 +249,10 @@ def options_schema(options: dict[str, Any]) -> vol.Schema:
                 description={"suggested_value": options.get(CONF_MALL_CARPARKS) or ""},
             ): TextSelector(),
             vol.Optional(
+                CONF_ERP_ZONES,
+                description={"suggested_value": options.get(CONF_ERP_ZONES) or ""},
+            ): TextSelector(),
+            vol.Optional(
                 CONF_FX_CURRENCIES,
                 default=fx_currencies(options),
             ): SelectSelector(
@@ -300,6 +306,8 @@ def options_from_input(user_input: dict[str, Any]) -> dict[str, Any]:
             options[CONF_TRAIN_CROWD_STATIONS] = ", ".join(stations)
     if malls := mall_carpark_terms(user_input):
         options[CONF_MALL_CARPARKS] = ", ".join(malls)
+    if zones := erp_zone_terms(user_input):
+        options[CONF_ERP_ZONES] = ", ".join(zones)
     if postal_codes := ev_postal_codes(user_input):
         options[CONF_EV_POSTAL_CODES] = ", ".join(postal_codes)
     currencies = user_input.get(CONF_FX_CURRENCIES)

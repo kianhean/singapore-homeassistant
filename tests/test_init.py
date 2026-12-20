@@ -236,6 +236,7 @@ async def test_unload_stops_sp_imports_and_remove_clears_issues():
                 "prayer",
                 "pump_prices",
                 "beaches",
+                "erp",
             )
         ),
         sp_accounts={"sub1": account},

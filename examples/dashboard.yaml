@@ -9,10 +9,12 @@
 # sensor.singapore_* IDs instead (see the README). Swap weather.weather_bedok for
 # your own forecast area.
 #
-# The Driving & parking view needs four opt-in sources: tick "HDB carpark
-# availability", "Taxi availability", "CapitaLand mall carparks" and "Pump
-# prices (Caltex, SPC, Shell)" under Settings → Devices & services → Singapore →
-# Configure, and swap the carpark numbers (B8B, B8, B6) and malls for yours.
+# The Driving & parking view needs five opt-in sources: tick "HDB carpark
+# availability", "Taxi availability", "CapitaLand mall carparks", "Pump
+# prices (Caltex, SPC, Shell)" and "ERP gantry rates (LTA)" under Settings →
+# Devices & services → Singapore → Configure, and swap the carpark numbers
+# (B8B, B8, B6), malls and ERP zones (type "Orchard, Tuasbound AYE" into ERP
+# zones) for yours.
 # The Daily life view needs "Prayer times (MUIS)" ticked too; beach water
 # quality is on by default.
 title: Singapore
@@ -364,6 +366,39 @@ views:
                 name: Nearest free taxi
                 suffix: km
                 icon: mdi:map-marker-distance
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: ERP gantries
+            icon: mdi:boom-gate
+          - type: tile
+            entity: sensor.erp_orchard
+            name: Orchard
+            color: purple
+          - type: tile
+            entity: sensor.erp_tuasbound_aye_after_north_buona_vista
+            name: Tuasbound AYE
+            color: purple
+          - type: entities
+            title: Orchard
+            entities:
+              - type: attribute
+                entity: sensor.erp_orchard
+                attribute: next_charge
+                name: Next charge
+                suffix: SGD
+                icon: mdi:cash-clock
+              - type: attribute
+                entity: sensor.erp_orchard
+                attribute: day_type
+                name: Today
+                icon: mdi:calendar-today
+              - type: attribute
+                entity: sensor.erp_orchard
+                attribute: rates_effective_from
+                name: Rates from
+                icon: mdi:calendar-check
 
       - type: grid
         cards:

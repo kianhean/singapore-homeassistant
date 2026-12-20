@@ -20,6 +20,7 @@ from custom_components.singapore.dengue_coordinator import DengueData
 from custom_components.singapore.diagnostics import (
     async_get_config_entry_diagnostics,
 )
+from custom_components.singapore.erp_coordinator import ErpData
 from custom_components.singapore.ev_charger_coordinator import EvChargerData
 from custom_components.singapore.flood_coordinator import FloodAlertData
 from custom_components.singapore.fx_coordinator import FxData
@@ -108,6 +109,7 @@ async def test_diagnostics_serializes_all_coordinators():
         prayer=_coordinator(PrayerData()),
         pump_prices=_coordinator(PumpPriceData()),
         beaches=_coordinator(BeachData(None, None)),
+        erp=_coordinator(ErpData(date(2026, 11, 23), [], 35)),
     )
 
     result = await async_get_config_entry_diagnostics(MagicMock(), entry)
@@ -143,6 +145,7 @@ async def test_diagnostics_serializes_all_coordinators():
         "prayer",
         "pump_prices",
         "beaches",
+        "erp",
     }
     assert coordinators["tariff"]["last_update_success"] is False
     assert "boom" in coordinators["tariff"]["last_exception"]

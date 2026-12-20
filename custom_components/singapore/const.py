@@ -34,6 +34,7 @@ CONF_EV_POSTAL_CODES: Final = "ev_postal_codes"
 # Malls / developments for LTA DataMall carpark availability: CarParkIDs or
 # parts of development names, comma separated (empty: the ones nearest home).
 CONF_MALL_CARPARKS: Final = "mall_carparks"
+CONF_ERP_ZONES: Final = "erp_zones"
 # Foreign currencies to quote against SGD from ECB reference rates.
 CONF_FX_CURRENCIES: Final = "fx_currencies"
 
@@ -119,6 +120,7 @@ SOURCE_MALL_CARPARK: Final = "mall_carpark"
 SOURCE_PRAYER: Final = "prayer"
 SOURCE_PUMP_PRICES: Final = "pump_prices"
 SOURCE_BEACHES: Final = "beaches"
+SOURCE_ERP: Final = "erp"
 
 SOURCES: Final = (
     SOURCE_TARIFF,
@@ -150,6 +152,7 @@ SOURCES: Final = (
     SOURCE_PRAYER,
     SOURCE_PUMP_PRICES,
     SOURCE_BEACHES,
+    SOURCE_ERP,
 )
 
 # Off until ticked in the options (stored in CONF_ENABLED_SOURCES): carparks and
@@ -157,7 +160,8 @@ SOURCES: Final = (
 # numbers; CapitaLand's carparks come from a mall operator's website; train
 # crowd density, EV chargers and mall carparks require an optional LTA DataMall
 # AccountKey; prayer times only suit some users (seven sensors); pump prices
-# come from the fuel companies' websites, not open data.
+# come from the fuel companies' websites, not open data; ERP rates only suit
+# drivers (three sensors by default).
 OPT_IN_SOURCES: Final = (
     SOURCE_CARPARK,
     SOURCE_TAXI,
@@ -167,6 +171,7 @@ OPT_IN_SOURCES: Final = (
     SOURCE_MALL_CARPARK,
     SOURCE_PRAYER,
     SOURCE_PUMP_PRICES,
+    SOURCE_ERP,
 )
 LTA_DATAMALL_SOURCES: Final = (
     SOURCE_TRAIN_CROWD,
@@ -206,6 +211,7 @@ SOURCE_NAMES: Final = {
     SOURCE_PRAYER: "Prayer times (MUIS)",
     SOURCE_PUMP_PRICES: "Pump prices (Caltex, SPC, Shell)",
     SOURCE_BEACHES: "NEA beach water quality",
+    SOURCE_ERP: "ERP gantry rates (LTA)",
 }
 
 # data.gov.sg reads an optional API key from this header (higher rate limits).
@@ -262,6 +268,20 @@ def mall_carpark_terms(entry: Any) -> list[str]:
     Only commas and semicolons separate them: development names have spaces.
     """
     raw = _options(entry).get(CONF_MALL_CARPARKS) or ""
+    terms: list[str] = []
+    for part in raw.replace(";", ",").split(","):
+        term = " ".join(part.split())
+        if term and term.casefold() not in {t.casefold() for t in terms}:
+            terms.append(term)
+    return terms
+
+
+def erp_zone_terms(entry: Any) -> list[str]:
+    """ERP zones chosen in the options: gantry numbers or name parts, in order.
+
+    Only commas and semicolons separate them: road names have spaces.
+    """
+    raw = _options(entry).get(CONF_ERP_ZONES) or ""
     terms: list[str] = []
     for part in raw.replace(";", ",").split(","):
         term = " ".join(part.split())

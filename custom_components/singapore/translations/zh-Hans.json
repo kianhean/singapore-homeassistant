@@ -450,6 +450,9 @@
           "high": "高",
           "advisory": "细菌警示"
         }
+      },
+      "erp_zone": {
+        "name": "{zone}"
       }
     },
     "camera": {
@@ -587,10 +590,11 @@
           "lta_api_key": "LTA DataMall AccountKey",
           "train_crowd_stations": "地铁/轻轨拥挤度站点",
           "ev_postal_codes": "电动车充电桩邮编",
-          "mall_carparks": "商场停车场"
+          "mall_carparks": "商场停车场",
+          "erp_zones": "ERP 区域"
         },
         "data_description": {
-          "sources": "关闭 SP Group 电价后，SP 账户的费用统计也将不再计价。建屋局停车场空位、空车德士和 CapitaLand 商场停车位默认关闭，需勾选才会开启：前两者每次轮询都会下载全岛数据；CapitaLand 的空位来自其 JustPark 网站。商场停车场（LTA DataMall）同样需要 AccountKey。祈祷时间（MUIS）默认关闭，需勾选才会开启。油价（Caltex、SPC、Shell）默认关闭，需勾选才会开启：价格来自各公司的网站。",
+          "sources": "关闭 SP Group 电价后，SP 账户的费用统计也将不再计价。建屋局停车场空位、空车德士和 CapitaLand 商场停车位默认关闭，需勾选才会开启：前两者每次轮询都会下载全岛数据；CapitaLand 的空位来自其 JustPark 网站。商场停车场（LTA DataMall）同样需要 AccountKey。祈祷时间（MUIS）默认关闭，需勾选才会开启。油价（Caltex、SPC、Shell）默认关闭，需勾选才会开启：价格来自各公司的网站。ERP 闸门收费（LTA）默认关闭，需勾选后启用：它读取随集成附带的收费表，不会发出网络请求。",
           "school_events": "开启教育部校历数据源时要创建哪些校历。",
           "api_key": "可选。data.gov.sg 的免费密钥可提供更高的速率限制（减少 HTTP 429 错误）。留空则使用公共限制。",
           "carparks": "开启建屋局停车场空位时要追踪的停车场编号，用逗号分隔（例如 BJ55, TM24；可在建屋局或 data.gov.sg 的停车场列表中找到）。留空则使用离您家位置最近的 3 个停车场。",
@@ -599,7 +603,8 @@
           "lta_api_key": "可选。填写来自 LTA DataMall (datamall.lta.gov.sg) 的免费 AccountKey 以启用地铁/轻轨站台拥挤度和电动车充电桩可用性。它还可启用商场停车场。",
           "train_crowd_stations": "启用站台拥挤度时要跟踪的地铁/轻轨站点代码，以逗号分隔（如 EW13, NS24, CC1）。留空则默认跟踪 EW13、EW14 和 NS24。",
           "ev_postal_codes": "可选的 6 位新加坡邮政编码，以逗号分隔（如 529536, 238839）。留空则自动查找距离您家 2 公里内的充电桩。",
-          "mall_carparks": "开启商场停车场（LTA DataMall）时要跟踪的商场和建筑，用逗号分隔：名称的一部分（如 VivoCity、ION Orchard、Suntec）或 LTA 的 CarParkID。留空则跟踪离您住家位置最近的 5 个。"
+          "mall_carparks": "开启商场停车场（LTA DataMall）时要跟踪的商场和建筑，用逗号分隔：名称的一部分（如 VivoCity、ION Orchard、Suntec）或 LTA 的 CarParkID。留空则跟踪离您住家位置最近的 5 个。",
+          "erp_zones": "开启 ERP 闸门收费（LTA）时要跟踪的闸门，用逗号分隔：闸门编号（如 13）或道路或地区名称的一部分（如 Orchard、AYE、CTE）。留空则跟踪离您住家位置最近的 3 个收费区域。收费为 LTA 针对汽车、德士和轻型货车的基本收费。"
         }
       }
     },
@@ -643,7 +648,8 @@
         "mall_carpark": "商场停车场（LTA DataMall）",
         "prayer": "祈祷时间（MUIS）",
         "pump_prices": "油价（Caltex、SPC、Shell）",
-        "beaches": "NEA 海滩水质"
+        "beaches": "NEA 海滩水质",
+        "erp": "ERP 闸门收费（LTA）"
       }
     },
     "school_events": {

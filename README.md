@@ -92,6 +92,7 @@ minute; everything else works without it. Questions about it? See the [FAQ](#faq
 | 🔌 **Utilities**<br>SP Group electricity, gas and water tariffs, plus your solar export price | 🎉 **Holidays and school terms**<br>MOM's public holidays, plus MOE school holidays, terms and national exams, as calendars | 🧩 **Blueprints**<br>[One-click automations](#one-click-blueprints) for lightning, MRT disruptions, floods, haze, COE, rain, UV, dengue, holidays and SP bills |
 | ⛽ **Pump prices** *(opt-in)*<br>92, 95, 98, premium and diesel prices from Caltex, SPC and Shell's own websites, with their discounted prices | 🏖️ **Beaches**<br>NEA's weekly water quality band for the seven beaches it monitors, with its advice | 🕌 **Prayer times** *(opt-in)*<br>MUIS's official timetable: today's six times and the next prayer, as timestamps for automations |
 | 🛍️ **Mall carparks** *(opt-in, LTA key)*<br>Free lots at ION Orchard, VivoCity, Suntec City, Jem and the other malls on LTA's carpark signs | 💱 **Finance**<br>ECB reference rates against SGD, plus SORA, T-bill and SGS bond yields | 🚉 **Crowds and EV chargers** *(LTA key)*<br>MRT/LRT platform crowd levels and EV charger availability near you |
+| 🛣️ **ERP gantry rates** *(opt-in)*<br>What the gantries you pick (or the three charging ones nearest home) charge right now, and when and to what it changes next. No key, no requests | | |
 
 The public data needs no API keys and no account: one config entry, and a diagnostics download when
 something looks off. You choose which data sources run ([Options](#options)). Linking your SP Group e-account is optional ([how](#optional-link-your-sp-group-e-account));
@@ -100,6 +101,10 @@ that part is built on [maci0/home-assistant-sp](https://github.com/maci0/home-as
 
 ## What's new
 
+- **v0.24** [ERP gantry rates](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#erp-gantry-rates) (opt-in): the charge right now at the gantries you
+  pick, the next time it changes and the charge it changes to, free on Sundays and public
+  holidays. LTA no longer has an ERP API, so the rate table ships with the integration. The
+  example dashboard's *Driving & parking* view gains ERP tiles.
 - **v0.22** [Pump prices](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#pump-prices) (opt-in) from Caltex, SPC and Shell's own websites, and
   [NEA beach water quality](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#beach-water-quality) (weekly band per beach, on by default). The
   example dashboard gains a *Daily life* view (prayer times and beaches) and pump prices on
@@ -203,7 +208,7 @@ As they're named under **Configure → Data sources**:
 | | Sources |
 |---|---|
 | **On by default** | SP Group utility tariffs, COE bidding results, NEA weather and forecasts, public holidays, MOE school calendar, MRT/LRT train status, air quality (PSI), PUB flood alerts, checkpoint traffic cameras, NEA dengue clusters, lightning, UV index, rain radar, heat stress (WBGT), weather warnings, tide timings and beach water quality, hawker centre closures, LTA traffic incidents, FX rates (ECB), interest rates (MAS/SingStat) |
-| **Opt-in** | HDB carpark availability and taxi availability (each poll downloads island-wide data, about 300 KB and 80 KB, for a few numbers near you); CapitaLand mall carparks and pump prices (Caltex, SPC, Shell) (read from the companies' websites, not open data); prayer times (MUIS) |
+| **Opt-in** | HDB carpark availability and taxi availability (each poll downloads island-wide data, about 300 KB and 80 KB, for a few numbers near you); CapitaLand mall carparks and pump prices (Caltex, SPC, Shell) (read from the companies' websites, not open data); prayer times (MUIS); ERP gantry rates (LTA) (read from a rate table shipped with the integration, so no requests; see [Known limitations](#known-limitations)) |
 | **Opt-in, LTA key** | MRT/LRT crowd density, EV charger availability, mall carparks (LTA DataMall): tick them and enter a free LTA DataMall AccountKey |
 
 Apart from the LTA key, none of them needs an account or key; your [SP Group e-account](#optional-link-your-sp-group-e-account)
@@ -279,19 +284,20 @@ account, new bills, due dates, Green Goals and prepaid credit.
 **Copy the whole dashboard:** [`examples/dashboard.yaml`](https://github.com/kianhean/singapore-homeassistant/blob/main/examples/dashboard.yaml) builds the dashboard
 at the top of this page. Paste it into a new dashboard's raw configuration editor.
 
-**Driving and parking:** the same YAML has a second view, *Driving & parking*, for four
+**Driving and parking:** the same YAML has a second view, *Driving & parking*, for five
 opt-in sources: a tile per HDB carpark and per CapitaLand mall with its free lots, the total
-lots of each, free taxis near home, and pump prices at Caltex, SPC and Shell. Tick **HDB
-carpark availability**, **Taxi availability**, **CapitaLand mall carparks** and **Pump prices
-(Caltex, SPC, Shell)** under Configure first, and swap the example carpark numbers (`B8B`,
-`B8`, `B6`) and malls for yours. [Mall carparks from LTA DataMall](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#mall-carparks-lta-datamall)
+lots of each, free taxis near home, ERP charges, and pump prices at Caltex, SPC and Shell. Tick
+**HDB carpark availability**, **Taxi availability**, **CapitaLand mall carparks**, **Pump prices
+(Caltex, SPC, Shell)** and **ERP gantry rates (LTA)** under Configure first, and swap the
+example carpark numbers (`B8B`, `B8`, `B6`), malls and ERP zones (`Orchard, Tuasbound AYE`) for
+yours. [Mall carparks from LTA DataMall](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#mall-carparks-lta-datamall)
 work the same way (`sensor.mall_carparks_<mall>` tiles); they aren't in the picture because it
 only shows real readings and was made without an LTA key.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/kianhean/singapore-homeassistant/main/images/carparks-taxis.png" alt="Driving and parking dashboard view: three HDB carparks in Bedok with 82, 31 and 230 free car lots and their total lots, Bedok Mall, Tampines Mall and Plaza Singapura with 111, 336 and 415 free lots of 264, 637 and 650, 30 free taxis within 1 km and 4,105 island-wide, and pump prices: 95 at 3.60 SGD/L at Caltex, 3.56 at SPC and 3.60 at Shell, 98 at 4.30, 4.08 and 4.12, diesel at 4.04, 4.00 and 4.04, and 95 after discounts at 3.42 (Caltex) and 2.63 (Shell)" width="800">
   <br>
-  <sub>Pump prices from the companies' websites, 22 November 2026.</sub>
+  <sub>Pump prices from the companies' websites, 22 November 2026; ERP charges as at 5:40 pm on Monday 21 December 2026.</sub>
 </p>
 
 **Daily life:** a third view, *Daily life*, shows today's [prayer times](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#prayer-times) with
@@ -416,7 +422,7 @@ lists them.
 **[Everything the integration creates →](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md)** Each data source's entities,
 attributes and update interval, with example states:
 
-[SP Group utility tariffs](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#sp-group-utility-tariffs) · [SP Group e-account (optional)](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#sp-group-e-account-optional) · [COE bidding results](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#coe-bidding-results) · [NEA realtime weather readings](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#nea-realtime-weather-readings) · [Weather entities (by forecast area)](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#weather-entities-by-forecast-area) · [MRT/LRT train status](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#mrtlrt-train-status) · [Air quality (PSI)](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#air-quality-psi) · [PUB flood alerts](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#pub-flood-alerts) · [Checkpoint traffic cameras](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#checkpoint-traffic-cameras) · [LTA traffic incidents](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#lta-traffic-incidents) · [Rain radar](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#rain-radar) · [Dengue clusters](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#dengue-clusters) · [Lightning](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#lightning) · [UV index](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#uv-index) · [Heat stress (WBGT)](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#heat-stress-wbgt) · [NEA weather warnings and advisories](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#nea-weather-warnings-and-advisories) · [NEA tide timings](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#nea-tide-timings) · [Hawker centre closures](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#hawker-centre-closures) · [HDB carpark availability](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#hdb-carpark-availability) · [Taxi availability](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#taxi-availability) · [CapitaLand mall carparks](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#capitaland-mall-carparks) · [Mall carparks (LTA DataMall)](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#mall-carparks-lta-datamall) · [Prayer times](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#prayer-times) · [Pump prices](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#pump-prices) · [Beach water quality](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#beach-water-quality) · [Public holidays](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#public-holidays) · [MOE school calendar](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#moe-school-calendar) · [FX rates and interest rates](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#fx-rates-and-interest-rates) · [MRT/LRT crowd density and EV charger availability (optional LTA DataMall key)](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#mrtlrt-crowd-density-and-ev-charger-availability-optional-lta-datamall-key)
+[SP Group utility tariffs](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#sp-group-utility-tariffs) · [SP Group e-account (optional)](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#sp-group-e-account-optional) · [COE bidding results](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#coe-bidding-results) · [NEA realtime weather readings](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#nea-realtime-weather-readings) · [Weather entities (by forecast area)](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#weather-entities-by-forecast-area) · [MRT/LRT train status](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#mrtlrt-train-status) · [Air quality (PSI)](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#air-quality-psi) · [PUB flood alerts](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#pub-flood-alerts) · [Checkpoint traffic cameras](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#checkpoint-traffic-cameras) · [LTA traffic incidents](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#lta-traffic-incidents) · [Rain radar](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#rain-radar) · [Dengue clusters](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#dengue-clusters) · [Lightning](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#lightning) · [UV index](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#uv-index) · [Heat stress (WBGT)](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#heat-stress-wbgt) · [NEA weather warnings and advisories](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#nea-weather-warnings-and-advisories) · [NEA tide timings](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#nea-tide-timings) · [Hawker centre closures](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#hawker-centre-closures) · [HDB carpark availability](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#hdb-carpark-availability) · [Taxi availability](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#taxi-availability) · [CapitaLand mall carparks](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#capitaland-mall-carparks) · [Mall carparks (LTA DataMall)](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#mall-carparks-lta-datamall) · [Prayer times](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#prayer-times) · [ERP gantry rates](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#erp-gantry-rates) · [Pump prices](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#pump-prices) · [Beach water quality](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#beach-water-quality) · [Public holidays](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#public-holidays) · [MOE school calendar](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#moe-school-calendar) · [FX rates and interest rates](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#fx-rates-and-interest-rates) · [MRT/LRT crowd density and EV charger availability (optional LTA DataMall key)](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#mrtlrt-crowd-density-and-ev-charger-availability-optional-lta-datamall-key)
 
 ## FAQ
 
@@ -558,6 +564,14 @@ What the integration can't do, mostly because of what the sources publish:
   brand until a fix is released (the others keep working). Esso's site refuses automated requests
   and Sinopec has no official price page, so those brands aren't covered. Prices are before
   card and membership discounts, except the `discounted_price` attribute.
+- **ERP gantry rates** are LTA's base rates for cars, taxis and light goods vehicles. LTA
+  publishes them as a PDF table, no longer through an API, so they ship with the integration
+  and change with a new release after LTA revises them (a few times a year). Past about five
+  months without one the sensors go unavailable (and a repair appears) rather than quote a
+  charge that may be out of date. Motorcycle and heavy-vehicle charges are multiples of the
+  base rate, and some gantries have no position (only the ones that do count for "nearest
+  home"). Sundays are free, and so are public holidays when the public holidays source is on;
+  LTA's separate school-holiday ERP changes in June and December aren't modelled.
 - **Beach water quality** is weekly and about a week behind (lab results take that long).
 - **Prayer times** come from MUIS's yearly timetable on data.gov.sg; a new year appears once MUIS
   publishes it.
@@ -597,6 +611,7 @@ What the integration can't do, mostly because of what the sources publish:
 | [Caltex](https://www.caltex.com/sg/), [SPC](https://www.spc.com.sg/our-business/spc-service-station/latest-pump-price/), [Shell](https://www.shell.com.sg/fuels-oils-and-coolants/shell-fuels/shell-station-price-board.html) | Pump prices (opt-in) | Every 6 h |
 | [NEA](https://www.nea.gov.sg/beach-water-quality) | Beach water quality bands | Every 6 h |
 | [data.gov.sg / MUIS](https://data.gov.sg/datasets/d_a6a206cba471fe04b62dd886ef5eaf22/view) | Muslim prayer timetable (opt-in) | Every 12 h |
+| [LTA DataMall](https://datamall.lta.gov.sg/content/datamall/en/static-data.html) and [data.gov.sg](https://data.gov.sg/datasets/d_753090823cc9920ac41efaa6530c5893/view) | ERP rate table and gantry positions (opt-in), shipped with the integration | With each release |
 | [MOM](https://www.mom.gov.sg/employment-practices/public-holidays) | Public holidays | Every 24 h |
 | [MOE](https://www.moe.gov.sg/calendar) | School holidays, terms and national exams | Every 24 h |
 | [mytransport.sg](https://www.mytransport.sg/trainstatus) | MRT/LRT train status | Every 5 min |
