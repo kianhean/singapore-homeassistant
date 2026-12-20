@@ -92,6 +92,8 @@ class CoordinatorEntity:
     def __class_getitem__(cls, item):
         return cls
 
+    hass = None  # set by HA when the entity is added
+
     def __init__(self, coordinator):
         self.coordinator = coordinator
 
@@ -476,6 +478,9 @@ _HA_MODULES: dict[str, ModuleType] = {
         "homeassistant.exceptions", ConfigEntryNotReady=ConfigEntryNotReady
     ),
     "homeassistant.helpers": _mod("homeassistant.helpers"),
+    "homeassistant.helpers.sun": _mod(
+        "homeassistant.helpers.sun", is_up=lambda hass, when=None: True
+    ),
     "homeassistant.helpers.update_coordinator": _mod(
         "homeassistant.helpers.update_coordinator",
         DataUpdateCoordinator=DataUpdateCoordinator,

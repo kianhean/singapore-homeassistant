@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+from datetime import datetime
 
 from homeassistant.components.weather import (
     Forecast,
@@ -13,6 +14,7 @@ from homeassistant.components.weather import (
 from homeassistant.const import UnitOfSpeed, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.sun import is_up
 from homeassistant.util import dt as dt_util
 
 from . import SingaporeConfigEntry
@@ -126,7 +128,7 @@ class SingaporeAreaWeatherEntity(
         )
         if area is None:
             return None
-        return _map_condition(area.condition_text)
+        return _map_condition(area.condition_text, self.hass)
 
     @property
     def extra_state_attributes(self) -> dict:
@@ -213,17 +215,21 @@ class SingaporeAreaWeatherEntity(
             result.append(
                 Forecast(
                     datetime=period.start.isoformat(),
-                    condition=_map_condition(text),
+                    condition=_map_condition(text, self.hass, period.start),
                 )
             )
         return result or None
 
 
-def _map_condition(text: str) -> str:
+def _map_condition(
+    text: str, hass: HomeAssistant | None = None, when: datetime | None = None
+) -> str:
     """Map an NEA forecast text to a Home Assistant weather condition.
 
     A text that is not in the map falls back on its keywords, so new NEA
-    wording for rain or thunder is not reported as cloudy.
+    wording for rain or thunder is not reported as cloudy. With ``hass`` given,
+    clear weather is ``clear-night`` while the sun is down at ``when`` (now by
+    default); the daily forecast passes none, as a day has both.
     """
     raw = text.strip().lower()
     key = _DAY_NIGHT_SUFFIX.sub("", raw)
@@ -235,7 +241,9 @@ def _map_condition(text: str) -> str:
             if key not in _UNMAPPED_LOGGED:
                 _UNMAPPED_LOGGED.add(key)
                 _LOGGER.info("Unmapped NEA forecast text: %r", text)
-    if condition == "sunny" and raw.endswith("(night)"):
+    if condition == "sunny" and (
+        raw.endswith("(night)") or (hass is not None and _sun_is_down(hass, when))
+    ):
         condition = "clear-night"
     return condition
 
@@ -256,3 +264,10 @@ def _condition_from_keywords(text: str) -> str | None:
     if "fair" in text:
         return "sunny"
     return None
+
+
+def _sun_is_down(hass: HomeAssistant, when: datetime | None) -> bool:
+    try:
+        return not is_up(hass, when)
+    except Exception:  # noqa: BLE001 - no sun data: treat as day
+        return False
