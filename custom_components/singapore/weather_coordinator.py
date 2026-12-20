@@ -159,6 +159,8 @@ class WeatherData:
     readings: WeatherReadings
     four_day_forecast: list[FourDayForecastEntry] | None = field(default=None)
     regional_forecast: list[RegionalForecastPeriod] | None = field(default=None)
+    # 24-hour forecast's island-wide high/low/condition (fills "today" in the evening)
+    general_forecast: FourDayForecastEntry | None = field(default=None)
 
 
 class SingaporeWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
@@ -213,9 +215,9 @@ class SingaporeWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
                     four_day_resp.status,
                 )
             if day_resp.status == 200:
-                parsed.regional_forecast = _parse_twenty_four_hour(
-                    await day_resp.json()
-                )
+                day_payload = await day_resp.json()
+                parsed.regional_forecast = _parse_twenty_four_hour(day_payload)
+                parsed.general_forecast = _parse_general(day_payload)
             else:
                 _LOGGER.warning(
                     "twenty-four-hr-forecast returned HTTP %s; skipping hourly forecast",
@@ -573,6 +575,56 @@ def _parse_iso_datetime(value: str | None) -> datetime | None:
     return dt
 
 
+def _daily_entry(rec: dict, dt: datetime) -> FourDayForecastEntry | None:
+    """Build a daily entry from a forecast record (4-day row or 24-hour general)."""
+    forecast = rec.get("forecast")
+    if isinstance(forecast, dict):
+        condition_text = str(
+            forecast.get("text") or forecast.get("summary") or ""
+        ).strip()
+    else:
+        condition_text = str(forecast or "").strip()
+    if not condition_text:
+        return None
+
+    temp = rec.get("temperature") or {}
+    rh = rec.get("relative_humidity") or rec.get("relativeHumidity") or {}
+    wind = rec.get("wind") or {}
+    wind_speed = wind.get("speed") or {}
+    wind_dir = (wind.get("direction") or "").strip() or None
+    return FourDayForecastEntry(
+        date=dt,
+        condition_text=condition_text,
+        temp_high=_to_float(temp.get("high")),
+        temp_low=_to_float(temp.get("low")),
+        humidity_high=_to_float(rh.get("high")),
+        humidity_low=_to_float(rh.get("low")),
+        wind_speed_low=_to_float(wind_speed.get("low")),
+        wind_speed_high=_to_float(wind_speed.get("high")),
+        wind_direction=wind_dir,
+    )
+
+
+def _parse_general(payload: dict) -> FourDayForecastEntry | None:
+    """Parse the 24-hour forecast's ``general`` block as one daily entry.
+
+    Dated by the start of its valid period (SGT midnight); the weather entity
+    uses it as "today" when the 4-day outlook has already moved on to tomorrow.
+    """
+    records = payload.get("data", {}).get("records") or payload.get("items") or []
+    if not records or not isinstance(records[0], dict):
+        return None
+    general = records[0].get("general")
+    if not isinstance(general, dict):
+        return None
+    period = general.get("validPeriod") or general.get("valid_period") or {}
+    start = _parse_iso_datetime(period.get("start"))
+    if start is None:
+        return None
+    day = start.astimezone(_SGT).replace(hour=0, minute=0, second=0, microsecond=0)
+    return _daily_entry(general, day)
+
+
 def _parse_four_day(payload: dict) -> list[FourDayForecastEntry]:
     """Parse four-day-outlook API payload.
 
@@ -595,35 +647,9 @@ def _parse_four_day(payload: dict) -> list[FourDayForecastEntry]:
         if dt is None:
             return
 
-        forecast = rec.get("forecast")
-        if isinstance(forecast, dict):
-            condition_text = str(
-                forecast.get("text") or forecast.get("summary") or ""
-            ).strip()
-        else:
-            condition_text = str(forecast or "").strip()
-        if not condition_text:
-            return
-
-        temp = rec.get("temperature") or {}
-        rh = rec.get("relative_humidity") or rec.get("relativeHumidity") or {}
-        wind = rec.get("wind") or {}
-        wind_speed = wind.get("speed") or {}
-        wind_dir = (wind.get("direction") or "").strip() or None
-
-        entries.append(
-            FourDayForecastEntry(
-                date=dt,
-                condition_text=condition_text,
-                temp_high=_to_float(temp.get("high")),
-                temp_low=_to_float(temp.get("low")),
-                humidity_high=_to_float(rh.get("high")),
-                humidity_low=_to_float(rh.get("low")),
-                wind_speed_low=_to_float(wind_speed.get("low")),
-                wind_speed_high=_to_float(wind_speed.get("high")),
-                wind_direction=wind_dir,
-            )
-        )
+        entry = _daily_entry(rec, dt)
+        if entry is not None:
+            entries.append(entry)
 
     # Shape A: {"items":[{"forecasts":[{daily}, ...]}]}
     items = payload.get("items") or []
