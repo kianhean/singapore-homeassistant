@@ -76,6 +76,8 @@ custom_components/singapore/
     ├── ta.json             # Tamil: same keys + placeholders (tests/test_translations.py)
     └── zh-Hans.json        # Simplified Chinese: same keys + placeholders (tests/test_translations.py)
 
+CHANGELOG.md                     # Release history, newest first; add an entry with every version bump
+
 tests/
 ├── conftest.py                  # Mocks HA modules so tests run without installing homeassistant
 ├── test_init.py                 # Domain constant check + async_setup_entry wiring tests
@@ -1077,6 +1079,11 @@ Both commands must exit cleanly — CI will fail otherwise.
 - Always bump `custom_components/singapore/manifest.json` `version` for every PR that changes
   shipped integration behavior/code, so merge-to-main release automation can create the next
   GitHub release tag from that version.
+- Every version bump also adds an entry at the top of `CHANGELOG.md` (newest first, same
+  version and date as the release, one bullet per user-visible change with its PR number:
+  Fix / New / Docs). The file consolidates the GitHub release notes; keep it in step with them.
+  If the PR changes behaviour the README, `docs/entities.md` or the `site/` microsite describe,
+  update those too.
 - HACS installs the `singapore.zip` release asset (`hacs.json`: `zip_release` + `filename`),
   which `release.yml` builds with `git archive <tag>:custom_components/singapore` (files at
   the zip root). It feeds the README downloads badge. A release without that asset can't be

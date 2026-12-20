@@ -174,7 +174,9 @@ Example entities: `weather.weather_bedok`, `weather.weather_ang_mo_kio`,
   haze, wind), and logged once at info level.
 - **Current temperature, humidity and wind** come from the live readings above.
 - **Daily forecast** is NEA's Singapore-wide 4-day outlook, with high/low temperature,
-  humidity and wind for each day. It is the same for every area.
+  humidity and wind for each day. It is the same for every area. In the evening NEA's outlook
+  starts tomorrow, so today's entry is filled from the 24-hour forecast's island-wide block
+  (condition, high and low).
 - **Hourly forecast** is NEA's 24-hour forecast for the area's region (north, south, east,
   west or central): one entry per forecast period, usually 6 pm–6 am, 6 am–midday and
   midday–6 pm. NEA gives no temperature per period, so entries carry a condition only. Each
