@@ -5,7 +5,7 @@ All notable changes to this integration, newest first. Each entry mirrors a
 is `custom_components/singapore/manifest.json` `version`. Keep this file in step with every
 release (see CLAUDE.md).
 
-## 0.25.0 (2026-12-20)
+## 0.24.0 (2026-12-20)
 - New: `sensor.hawker_centres_nearest_closed_today` and `_tomorrow`, the distance from home to
   the nearest hawker centre or market NEA lists as closed that day (every centre island-wide,
   with the closed ones in a `closed` attribute), so an automation can alert you when one
