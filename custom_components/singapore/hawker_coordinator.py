@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import aiohttp
 from homeassistant.config_entries import ConfigEntry
@@ -18,6 +18,8 @@ from .dengue_coordinator import _haversine_km
 from .errors import ERROR_FETCH, ERROR_HTTP, ERROR_PAYLOAD, source_error
 
 _LOGGER = logging.getLogger(__name__)
+
+SGT = timezone(timedelta(hours=8))  # Singapore has no DST
 
 HAWKER_DATASET_ID = "d_bda4baa634dd1cc7a6c7cad5f19e2d68"
 HAWKER_URL = (
@@ -81,6 +83,13 @@ class HawkerCentre:
             return None
         return _haversine_km(lat, lon, self.latitude, self.longitude)
 
+    def closure_on(self, day: date) -> HawkerClosure | None:
+        """The closure that covers ``day`` (first one if several overlap)."""
+        for closure in self.closures:
+            if closure.start <= day <= closure.end:
+                return closure
+        return None
+
 
 @dataclass
 class HawkerData:
@@ -97,6 +106,23 @@ class HawkerData:
         ]
         located.sort(key=lambda pair: pair[0])
         return [centre for _, centre in located[:count]]
+
+    def closed_on(
+        self, day: date, lat: float, lon: float
+    ) -> list[tuple[float, HawkerCentre, HawkerClosure]]:
+        """Centres closed on ``day`` as (km from the point, centre, closure), nearest first.
+
+        NEA's list covers hawker centres and markets alike. Centres without a
+        location are skipped, as a distance is the point.
+        """
+        closed = [
+            (dist, centre, closure)
+            for centre in self.centres
+            if (closure := centre.closure_on(day)) is not None
+            and (dist := centre.distance_km(lat, lon)) is not None
+        ]
+        closed.sort(key=lambda row: (row[0], row[1].name))
+        return closed
 
 
 def _text(value: object) -> str | None:

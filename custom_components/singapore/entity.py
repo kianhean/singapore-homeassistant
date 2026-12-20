@@ -296,7 +296,10 @@ ENTITY_SOURCES: dict[str, str] = {
         SOURCE_WARNINGS,
     ),
     **dict.fromkeys(("next_tide", "next_tide_level"), SOURCE_TIDES),
-    "hawker_closures": SOURCE_HAWKER,
+    **dict.fromkeys(
+        ("hawker_closures", "hawker_closed_today", "hawker_closed_tomorrow"),
+        SOURCE_HAWKER,
+    ),
     **dict.fromkeys(
         (
             "traffic_incidents",

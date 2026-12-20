@@ -5,7 +5,7 @@ times, pump prices and beach water quality."""
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import datetime, time, timedelta
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -57,6 +57,7 @@ from .entity import (
     DEVICE_EV_CHARGERS,
     DEVICE_FINANCE,
     DEVICE_FLOOD,
+    DEVICE_HAWKER,
     DEVICE_MALL_CARPARK,
     DEVICE_NEA,
     DEVICE_PRAYER,
@@ -71,6 +72,7 @@ from .entity import (
 from .ev_charger_coordinator import EvChargerCoordinator
 from .flood_coordinator import FloodAlertCoordinator
 from .fx_coordinator import UNIT_SGD, FxCoordinator, fx_quote_units
+from .hawker_coordinator import SGT, HawkerClosureCoordinator
 from .interest_coordinator import INTEREST_SERIES_KEYS, InterestRateCoordinator
 from .lightning_coordinator import (
     LightningCoordinator,
@@ -221,6 +223,11 @@ async def async_setup_entry(
         entities += [
             SingaporeDengueClustersSensor(dengue, eid),
             SingaporeNearestDengueClusterSensor(dengue, eid),
+        ]
+    if (hawker := data.hawker) is not None:
+        entities += [
+            SingaporeHawkerClosedSensor(hawker, eid, "hawker_closed_today", 0),
+            SingaporeHawkerClosedSensor(hawker, eid, "hawker_closed_tomorrow", 1),
         ]
     if (lightning := data.lightning) is not None:
         entities += [
@@ -898,6 +905,108 @@ class SingaporeNearestDengueClusterSensor(_BaseDengueSensor):
             "inside_cluster": nearest[1] == 0.0,
             "latitude": cluster.latitude,
             "longitude": cluster.longitude,
+        }
+
+
+# The attribute lists this many closed centres (nearest first).
+HAWKER_CLOSED_LISTED = 10
+
+
+class SingaporeHawkerClosedSensor(
+    SingaporeEntity[HawkerClosureCoordinator], SensorEntity
+):
+    """Distance from home to the nearest hawker centre or market closed on a day.
+
+    NEA's list covers markets as well as hawker centres (most cleaning closures are
+    a day or two a quarter). The state is the distance in km and unknown when nothing
+    is closed that day, so an automation can trigger on "below N km"; ``closed`` lists
+    every closed centre with its distance. The day is the Singapore date and the state
+    rolls over at midnight, without waiting for the next poll.
+    """
+
+    _device = DEVICE_HAWKER
+    _attr_attribution = "Data provided by NEA via data.gov.sg"
+    _attr_device_class = SensorDeviceClass.DISTANCE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = UnitOfLength.KILOMETERS
+    _attr_suggested_display_precision = 2
+    _unsub_midnight: CALLBACK_TYPE | None = None
+
+    def __init__(
+        self,
+        coordinator: HawkerClosureCoordinator,
+        entry_id: str,
+        key: str,
+        days_ahead: int,
+    ) -> None:
+        super().__init__(coordinator, entry_id, key)
+        self._attr_translation_key = key
+        self._days_ahead = days_ahead
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self._schedule_midnight()
+        self.async_on_remove(self._cancel_midnight)
+
+    @callback
+    def _cancel_midnight(self) -> None:
+        if self._unsub_midnight is not None:
+            self._unsub_midnight()
+            self._unsub_midnight = None
+
+    @callback
+    def _schedule_midnight(self) -> None:
+        self._cancel_midnight()
+        tomorrow = dt_util.utcnow().astimezone(SGT).date() + timedelta(days=1)
+        self._unsub_midnight = async_track_point_in_utc_time(
+            self.hass, self._async_midnight, datetime.combine(tomorrow, time(), SGT)
+        )
+
+    @callback
+    def _async_midnight(self, _now: datetime) -> None:
+        self._unsub_midnight = None
+        self._schedule_midnight()
+        self.async_write_ha_state()
+
+    def _closed(self):
+        if self.coordinator.data is None:
+            return None, []
+        day = dt_util.utcnow().astimezone(SGT).date() + timedelta(days=self._days_ahead)
+        closed = self.coordinator.data.closed_on(
+            day, self.hass.config.latitude, self.hass.config.longitude
+        )
+        return day, closed
+
+    @property
+    def native_value(self) -> float | None:
+        _, closed = self._closed()
+        return round(closed[0][0], 3) if closed else None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        day, closed = self._closed()
+        if day is None:
+            return {}
+        if not closed:
+            return {"date": day.isoformat(), "closed_count": 0, "closed": []}
+        _, centre, closure = closed[0]
+        return {
+            "date": day.isoformat(),
+            "name": centre.name,
+            "address": centre.address,
+            "kind": closure.kind,
+            "until": closure.end.isoformat(),
+            "remarks": closure.remarks,
+            "closed_count": len(closed),
+            "closed": [
+                {
+                    "name": c.name,
+                    "distance_km": round(d, 2),
+                    "kind": cl.kind,
+                    "until": cl.end.isoformat(),
+                }
+                for d, c, cl in closed[:HAWKER_CLOSED_LISTED]
+            ],
         }
 
 

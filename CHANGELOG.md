@@ -5,6 +5,14 @@ All notable changes to this integration, newest first. Each entry mirrors a
 is `custom_components/singapore/manifest.json` `version`. Keep this file in step with every
 release (see CLAUDE.md).
 
+## 0.25.0 (2026-12-20)
+- New: `sensor.hawker_centres_nearest_closed_today` and `_tomorrow`, the distance from home to
+  the nearest hawker centre or market NEA lists as closed that day (every centre island-wide,
+  with the closed ones in a `closed` attribute), so an automation can alert you when one
+  nearby is closed for its quarterly cleaning (#86).
+- New: *Market closed for cleaning* blueprint, which notifies at a time you choose when a
+  hawker centre or market within a distance of home you set is closed today or tomorrow (#86).
+
 ## 0.23.1 (2026-12-20)
 - Fix: the weather entity's daily forecast now has an entry for today in the evening. NEA's
   4-day outlook starts tomorrow once it's evening, so cards matching today's date found no

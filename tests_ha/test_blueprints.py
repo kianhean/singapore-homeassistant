@@ -74,6 +74,7 @@ def test_every_blueprint_is_tested() -> None:
         "dengue_nearby.yaml",
         "holiday_tomorrow.yaml",
         "sp_bill.yaml",
+        "hawker_closed_nearby.yaml",
     }
     assert {p.name for p in BLUEPRINTS.glob("*.yaml")} == tested
 
@@ -406,3 +407,111 @@ async def test_sp_bill(hass: HomeAssistant, notify_calls, freezer) -> None:
     await hass.services.async_call(
         "automation", "turn_off", {"entity_id": "automation.test"}, blocking=True
     )
+
+
+async def _trigger(hass: HomeAssistant) -> None:
+    await hass.services.async_call(
+        "automation", "trigger", {"entity_id": "automation.test"}, blocking=True
+    )
+    await hass.async_block_till_done()
+
+
+async def test_hawker_closed_nearby(hass: HomeAssistant, notify_calls) -> None:
+    sensor = "sensor.hawker_centres_nearest_closed_tomorrow"
+    tomorrow = (dt_util.now() + timedelta(days=1)).date()
+    day = tomorrow.isoformat()
+    until = (tomorrow + timedelta(days=1)).isoformat()
+    closed = [
+        {
+            "name": "Tiong Bahru Market",
+            "distance_km": 1.84,
+            "kind": "cleaning",
+            "until": until,
+        },
+        {
+            "name": "Bedok Interchange Hawker Centre",
+            "distance_km": 2.6,
+            "kind": "cleaning",
+            "until": day,
+        },
+        {
+            "name": "Old Airport Road Food Centre",
+            "distance_km": 0.9,
+            "kind": "other_works",
+            "until": day,
+        },
+    ]
+    await _set(hass, sensor, "unknown")
+    await _automation(hass, "hawker_closed_nearby.yaml", {"distance": 2})
+
+    # Nothing closed tomorrow: silent.
+    await _trigger(hass)
+    assert notify_calls == []
+
+    # Only the cleaning closure within 2 km counts; repairs are off by default.
+    await _set(hass, sensor, "0.9", date=day, closed=closed)
+    await _trigger(hass)
+    assert [c.data for c in notify_calls] == [
+        {
+            "title": "Market closed nearby",
+            "message": (
+                f"Closed tomorrow: Tiong Bahru Market (1.8 km, cleaning, until "
+                f"{(tomorrow + timedelta(days=1)).strftime('%d %b')})."
+            ),
+        }
+    ]
+
+    # Outside the radius: silent.
+    await _set(hass, sensor, "2.6", date=day, closed=closed[1:2])
+    await _trigger(hass)
+    assert len(notify_calls) == 1
+    await hass.services.async_call(
+        "automation", "turn_off", {"entity_id": "automation.test"}, blocking=True
+    )
+
+
+_OLD_AIRPORT_WORKS = {
+    "name": "Old Airport Road Food Centre",
+    "distance_km": 0.9,
+    "kind": "other_works",
+}
+
+
+async def _works_closed_today(hass: HomeAssistant, inputs: dict) -> str:
+    sensor = "sensor.hawker_centres_nearest_closed_today"
+    day = dt_util.now().date().isoformat()
+    await _set(
+        hass, sensor, "0.9", date=day, closed=[{**_OLD_AIRPORT_WORKS, "until": day}]
+    )
+    await _automation(
+        hass,
+        "hawker_closed_nearby.yaml",
+        {"closed_sensor": sensor, "distance": 2, **inputs},
+    )
+    await _trigger(hass)
+    return sensor
+
+
+async def _stop_automation(hass: HomeAssistant) -> None:
+    # Cancel the daily time trigger so no timer outlives the test.
+    await hass.services.async_call(
+        "automation", "turn_off", {"entity_id": "automation.test"}, blocking=True
+    )
+
+
+async def test_hawker_closed_nearby_ignores_works(
+    hass: HomeAssistant, notify_calls
+) -> None:
+    await _works_closed_today(hass, {})
+    assert notify_calls == []
+    await _stop_automation(hass)
+
+
+async def test_hawker_closed_nearby_other_works(
+    hass: HomeAssistant, notify_calls
+) -> None:
+    await _works_closed_today(hass, {"include_other_works": True})
+    assert [c.data["message"] for c in notify_calls] == [
+        "Closed today: Old Airport Road Food Centre (0.9 km, works)."
+    ]
+    await _stop_automation(hass)

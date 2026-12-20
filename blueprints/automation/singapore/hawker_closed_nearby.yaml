@@ -1,0 +1,106 @@
+blueprint:
+  name: Singapore – hawker centre or market closed nearby
+  description: >-
+    Get a notification when a hawker centre or market within a distance of your
+    home that you choose is closed for its quarterly cleaning (the "washing"
+    closures NEA schedules). Uses the **Nearest Closed Tomorrow** sensor from the
+    Singapore integration by default, checked in the evening so you can plan
+    tomorrow's meal or marketing; pick **Nearest Closed Today** and a morning time
+    to be told on the day instead. Distances are measured from the home location
+    in Settings → System → General.
+  domain: automation
+  author: Singapore for Home Assistant
+  source_url: https://github.com/kianhean/singapore-homeassistant/blob/main/blueprints/automation/singapore/hawker_closed_nearby.yaml
+  homeassistant:
+    min_version: 2025.4.0
+  input:
+    closed_sensor:
+      name: Closed hawker centre sensor
+      description: >-
+        Nearest Closed Tomorrow (check the evening before) or Nearest Closed
+        Today (check in the morning).
+      default: sensor.hawker_centres_nearest_closed_tomorrow
+      selector:
+        entity:
+          filter:
+            - integration: singapore
+              domain: sensor
+              device_class: distance
+    distance:
+      name: Distance
+      description: Notify when a closed centre or market is within this distance of home.
+      default: 2
+      selector:
+        number:
+          min: 0.5
+          max: 20
+          step: 0.5
+          unit_of_measurement: km
+    check_time:
+      name: Time to check
+      description: When to look (the sensor changes day at midnight, Singapore time).
+      default: "19:00:00"
+      selector:
+        time: {}
+    include_other_works:
+      name: Include repair and renovation closures
+      description: >-
+        Also notify for closures for other works (repairs, redecoration), which
+        can last for months. Off: only the quarterly cleaning.
+      default: false
+      selector:
+        boolean: {}
+    notify_action:
+      name: Notify action
+      description: >-
+        The action that sends the notification, for example
+        notify.mobile_app_your_phone. Leave as notify.notify to use the default.
+      default: notify.notify
+      selector:
+        text: {}
+    extra_actions:
+      name: Extra actions (optional)
+      description: Anything else to do, for example add a note to a shopping list.
+      default: []
+      selector:
+        action: {}
+
+mode: single
+
+variables:
+  closed_sensor: !input closed_sensor
+  distance: !input distance
+  include_other_works: !input include_other_works
+
+triggers:
+  - trigger: time
+    at: !input check_time
+
+actions:
+  - variables:
+      day: "{{ state_attr(closed_sensor, 'date') }}"
+      near: >-
+        {% set closed = state_attr(closed_sensor, 'closed') or [] %}
+        {{ closed
+           | selectattr('distance_km', 'le', distance | float(0))
+           | selectattr('kind', 'in', ['cleaning', 'other_works'] if include_other_works else ['cleaning'])
+           | list }}
+  - condition: template
+    value_template: "{{ near | count > 0 }}"
+  - action: !input notify_action
+    data:
+      title: >-
+        {{ 'Market closed' if near | count == 1 else 'Markets closed' }} nearby
+      message: >-
+        {% set when = 'today' if day == now().date().isoformat()
+           else 'tomorrow' if day == (now().date() + timedelta(days=1)).isoformat()
+           else 'on ' ~ day %}
+        {% set ns = namespace(items=[]) %}
+        {% for c in near %}
+          {% set until = (', until ' ~ (c.until | as_datetime).strftime('%d %b')) if c.until != day else '' %}
+          {% set why = 'cleaning' if c.kind == 'cleaning' else 'works' %}
+          {% set ns.items = ns.items + [c.name ~ ' (' ~ (c.distance_km | round(1)) ~ ' km, ' ~ why ~ until ~ ')'] %}
+        {% endfor %}
+        Closed {{ when }}: {{ ns.items | join('; ') }}.
+  - choose: []
+    default: !input extra_actions

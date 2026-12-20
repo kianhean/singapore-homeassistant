@@ -148,6 +148,12 @@
       "nearest_dengue_cluster": {
         "name": "Kelompok Denggi Terdekat"
       },
+      "hawker_closed_today": {
+        "name": "Terdekat Ditutup Hari Ini"
+      },
+      "hawker_closed_tomorrow": {
+        "name": "Terdekat Ditutup Esok"
+      },
       "lightning_strikes": {
         "name": "Panahan Kilat"
       },

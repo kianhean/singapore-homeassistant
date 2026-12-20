@@ -13,7 +13,7 @@ Singapore for Home Assistant is a HACS Default custom integration for Home Assis
 - **Weather & Air Quality:** NEA per-area forecasts, nearest-station realtime readings, 70 km & 240 km rain radar stills and 1-hour animated loops, PSI & hourly PM2.5, UV index, WBGT heat stress, weather warnings & earthquake advisories, and tide timings.
 - **Transport & Driving:** MRT/LRT line status, live LTA traffic incidents, Woodlands/Tuas/Sentosa checkpoint cameras, COE bidding results, opt-in HDB & CapitaLand carparks, taxis nearby, Caltex/SPC/Shell pump prices, plus optional LTA DataMall mall carparks, MRT crowd density and EV chargers.
 - **Safety & Daily Life:** Live NEA lightning distance, PUB flash-flood alerts, NEA dengue clusters, MOM public holidays, MOE school calendars, hawker centre closures, NEA beach water quality, opt-in MUIS prayer times, ECB SGD FX rates, and MAS/SingStat SORA, T-bill and SGS bond yields.
-- **10 One-Click Blueprints:** Lightning nearby, MRT/LRT disruption, PUB flash-flood alert, haze purifier mode, COE results, rain expected, high UV, dengue cluster nearby, public holiday tomorrow, and SP bill reminders.
+- **11 One-Click Blueprints:** Lightning nearby, MRT/LRT disruption, PUB flash-flood alert, haze purifier mode, COE results, rain expected, high UV, dengue cluster nearby, market closed for cleaning, public holiday tomorrow, and SP bill reminders.
 
 ## Links
 
