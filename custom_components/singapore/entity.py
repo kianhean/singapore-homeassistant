@@ -26,6 +26,7 @@ from .const import (
     SOURCE_CARPARK,
     SOURCE_COE,
     SOURCE_DENGUE,
+    SOURCE_ERP,
     SOURCE_EV_CHARGERS,
     SOURCE_FLOOD,
     SOURCE_FX,
@@ -70,6 +71,7 @@ DEVICE_CARPARK = "carparks"
 DEVICE_TAXI = "taxis"
 DEVICE_CAPITALAND = "capitaland_carparks"
 DEVICE_EV_CHARGERS = "ev_chargers"
+DEVICE_ERP = "erp"
 DEVICE_FINANCE = "finance"
 DEVICE_MALL_CARPARK = "mall_carparks"
 DEVICE_PRAYER = "prayer_times"
@@ -206,6 +208,12 @@ DEVICES: dict[str, SingaporeDevice] = {
         (SOURCE_EV_CHARGERS,),
         "https://datamall.lta.gov.sg",
     ),
+    DEVICE_ERP: SingaporeDevice(
+        "ERP",
+        "LTA ERP Rates",
+        (SOURCE_ERP,),
+        "https://datamall.lta.gov.sg/content/datamall/en/static-data.html",
+    ),
     DEVICE_FINANCE: SingaporeDevice(
         "Finance",
         "ECB FX & MAS/SingStat Interest Rates",
@@ -315,6 +323,7 @@ ENTITY_SOURCES: dict[str, str] = {
     ),
     "fx_rate": SOURCE_FX,
     "mall_carpark": SOURCE_MALL_CARPARK,
+    "erp_zone": SOURCE_ERP,
     "beach_water_quality": SOURCE_BEACHES,
     **{f"pump_{grade}": SOURCE_PUMP_PRICES for grade in PUMP_GRADES},
     **dict.fromkeys(

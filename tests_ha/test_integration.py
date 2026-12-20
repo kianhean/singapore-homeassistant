@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+from unittest.mock import patch
+
 from homeassistant import config_entries
 from homeassistant.components.camera import async_get_image
 from homeassistant.config_entries import ConfigEntryState
@@ -437,13 +440,19 @@ async def test_example_dashboard_matches_a_real_install(
                 "capitaland",
                 "pump_prices",
                 "prayer",
+                "erp",
             ],
             "carparks": "B8B, B8, B6",
+            "erp_zones": "Orchard, Tuasbound AYE",
         },
     )
     entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done(wait_background_tasks=True)
+    with patch(
+        "custom_components.singapore.erp_coordinator.MAX_RATES_AGE",
+        timedelta(days=9999),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
 
     def _cards(node):
         if isinstance(node, dict):
@@ -537,6 +546,49 @@ async def test_opt_in_mall_carparks(
         "lta_31",
         "lta_1",
     }
+
+
+async def test_opt_in_erp_zones(hass: HomeAssistant, hass_client, mock_sources) -> None:
+    """ERP needs no key and makes no request: the table ships with the integration."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Singapore",
+        data={"name": "Singapore"},
+        options={"enabled_sources": ["erp"], "erp_zones": "Orchard, AYE"},
+    )
+    entry.add_to_hass(hass)
+    # The table's age is checked against the real clock; don't let this test
+    # start failing just because LTA's last revision is getting old.
+    with patch(
+        "custom_components.singapore.erp_coordinator.MAX_RATES_AGE",
+        timedelta(days=9999),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    orchard = hass.states.get("sensor.erp_orchard")
+    assert orchard is not None
+    assert float(orchard.state) >= 0
+    assert orchard.attributes["unit_of_measurement"] == "SGD"
+    assert 13 in orchard.attributes["gantries"]
+    assert orchard.attributes["day_type"] in {
+        "weekday",
+        "saturday",
+        "sunday",
+        "public_holiday",
+    }
+    assert orchard.attributes["rates_effective_from"] >= "2026-11-23"
+    assert hass.states.get("sensor.erp_aye_between_portsdown_road_and_alexandra_road")
+    assert (
+        hass.states.get("sensor.erp_cte_northbound_between_jalan_bahagia_and_pie")
+        is None
+    )
+
+    diagnostics = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+    erp = diagnostics["coordinators"]["erp"]["data"]
+    assert erp["zone_count"] > 20
+    # The zones near home stay out of a pasted download.
+    assert "tracked" not in erp
 
 
 async def test_beach_water_quality(

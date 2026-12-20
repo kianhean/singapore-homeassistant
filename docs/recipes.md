@@ -10,7 +10,7 @@ come as [one-click blueprints](../README.md#one-click-blueprints) with drop-down
 - [Weather, safety and transport](#weather-safety-and-transport): lightning, MRT/LRT, floods,
   haze, COE, UV
 - [Daily life and driving](#daily-life-and-driving): prayer times, pump prices, beaches, mall
-  carparks
+  carparks, ERP
 - [With a linked SP account](#with-a-linked-sp-account): new bill, due date, Green Goals,
   prepaid credit
 
@@ -255,6 +255,35 @@ actions:
       title: Suntec City carpark nearly full
       message: "{{ states('sensor.mall_carparks_suntec_city') }} car lots left."
 ```
+</details>
+
+<details>
+<summary><b>🛣️ Heads-up when the ERP starts charging</b></summary>
+
+Needs **ERP gantry rates (LTA)**, with the zone you drive through in **Configure → ERP zones**
+(the sensor is `sensor.erp_<zone>`; check its name under the *ERP* device). The sensor flips on
+the minute LTA's table says, so this fires as the gantry starts charging or the charge goes up
+past 1 SGD. Its `next_change` and `next_charge` attributes say when it changes and to what.
+Sundays and public holidays are free, so it stays quiet then.
+
+```yaml
+alias: Orchard ERP is charging
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.erp_orchard
+    above: 0
+actions:
+  - action: notify.notify
+    data:
+      title: "Orchard ERP: {{ states('sensor.erp_orchard') }} SGD"
+      message: >
+        Charging now. Next change to
+        {{ state_attr('sensor.erp_orchard', 'next_charge') }} SGD at
+        {{ (state_attr('sensor.erp_orchard', 'next_change') | as_datetime | as_local).strftime('%H:%M') }}.
+```
+
+For the gantries you'd rather avoid, use a template condition on the charge, for example
+`{{ states('sensor.erp_orchard') | float(0) >= 2 }}` in a `conditions:` block.
 </details>
 
 ## With a linked SP account

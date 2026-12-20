@@ -634,6 +634,35 @@ without waiting for a poll.
 
 </details>
 
+## ERP gantry rates
+
+*Opt-in: tick **ERP gantry rates (LTA)** under Configure.* LTA no longer serves ERP rates through
+an API (DataMall now lists them as a static dataset, a PDF), so the base rate table for cars,
+taxis and light goods vehicles ships with the integration (`erp_rates.json`, built by
+`scripts/build_erp_rates.py` from LTA's PDF and the data.gov.sg gantry layer). Nothing is
+fetched: no key and no requests. One sensor per ERP zone, on an *ERP* device: a zone is one
+column of LTA's table, gantries that share a schedule (for example *Orchard*, or *CTE
+northbound between PIE and Braddell Road*).
+
+Choose them under **Configure → ERP zones**, separated by commas: a gantry number (`13`) or part
+of a zone or road name (`Orchard`, `AYE`, `Braddell`). Leave it empty for the three zones nearest
+home that charge. The sensor's state follows the clock, so it changes on the minute LTA's table
+says, not on a poll. Monday to Friday and the Orchard Cordon's Saturdays use the table; Sundays
+are free, and so are public holidays when the *Public holidays (MOM)* source is on.
+
+<details>
+<summary>Entities and attributes</summary>
+
+| Entity ID | Name | Unit | Description |
+|-----------|------|------|-------------|
+| `sensor.erp_<zone>` | e.g. ERP Orchard | SGD | The charge right now (0 outside charging hours); attributes `next_change` (when it next differs, ISO time), `next_charge`, `day_type` (`weekday`, `saturday`, `sunday`, `public_holiday`), `gantries`, `locations`, `kind` (`cordon`, `arterial`, `expressway`), `rates_effective_from`, and `latitude`, `longitude`, `distance_km` when LTA's layer has the gantries' position |
+
+If the table shipped with your version is more than 150 days old, the sensors go unavailable and
+a repair issue appears (update the integration). Diagnostics report the table's date and size
+only, not the zones near your home.
+
+</details>
+
 ## Pump prices
 
 *Opt-in: tick **Pump prices (Caltex, SPC, Shell)** under Configure.* Read every **6 hours**

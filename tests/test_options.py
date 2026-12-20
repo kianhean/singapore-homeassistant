@@ -73,6 +73,7 @@ def test_every_source_but_the_opt_in_ones_enabled_by_default():
         "mall_carpark",
         "prayer",
         "pump_prices",
+        "erp",
     } == set(OPT_IN_SOURCES)
     assert enabled_sources(_entry()) == default
     assert enabled_sources(None) == default
@@ -94,6 +95,7 @@ def test_opt_in_sources_are_on_once_ticked():
         "mall_carpark",
         "prayer",
         "pump_prices",
+        "erp",
     }
 
 
@@ -137,6 +139,7 @@ def test_options_from_input_stores_disabled_sources():
             "mall_carpark",
             "prayer",
             "pump_prices",
+            "erp",
         ],
         CONF_POLLING: "reduced",
         CONF_API_KEY: "k",

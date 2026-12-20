@@ -29,6 +29,7 @@ from .const import (
     SOURCE_CARPARK,
     SOURCE_COE,
     SOURCE_DENGUE,
+    SOURCE_ERP,
     SOURCE_EV_CHARGERS,
     SOURCE_FLOOD,
     SOURCE_FX,
@@ -69,6 +70,7 @@ from .entity import (
     entity_source,
     school_translation_key,
 )
+from .erp_coordinator import ErpCoordinator
 from .ev_charger_coordinator import EvChargerCoordinator
 from .flood_coordinator import FloodAlertCoordinator
 from .fx_coordinator import FxCoordinator
@@ -154,6 +156,7 @@ class SingaporeData:
     prayer: PrayerTimesCoordinator | None
     pump_prices: PumpPriceCoordinator | None
     beaches: BeachWaterQualityCoordinator | None
+    erp: ErpCoordinator | None
     # One per SP Group e-account subentry, keyed by subentry id.
     sp_accounts: dict[str, SpAccountCoordinator] = field(default_factory=dict)
     # The options this setup used; a change to them reloads the entry.
@@ -201,6 +204,7 @@ _COORDINATORS: dict[str, type[DataUpdateCoordinator]] = {
     SOURCE_PRAYER: PrayerTimesCoordinator,
     SOURCE_PUMP_PRICES: PumpPriceCoordinator,
     SOURCE_BEACHES: BeachWaterQualityCoordinator,
+    SOURCE_ERP: ErpCoordinator,
 }
 
 # Weather, holidays and train status are the core sources: setup waits for
@@ -435,6 +439,7 @@ _BACKGROUND_LABELS = {
     SOURCE_PRAYER: "prayer times",
     SOURCE_PUMP_PRICES: "pump prices",
     SOURCE_BEACHES: "beach water quality",
+    SOURCE_ERP: "ERP gantry rates",
 }
 
 

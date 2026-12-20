@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date, time
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -39,6 +40,7 @@ from custom_components.singapore.entity import (
     device_info,
     entity_source,
 )
+from custom_components.singapore.erp_coordinator import ErpBand, ErpData, ErpZone
 from custom_components.singapore.event import async_setup_entry as event_setup_entry
 from custom_components.singapore.mall_carpark_coordinator import (
     MallCarpark,
@@ -121,6 +123,19 @@ def _runtime_data(enabled: set[str]) -> SingaporeData:
                 None,
                 {"changi": Beach("changi", "Changi", "normal", (), None, None)},
             )
+        if source == "erp":
+            zone = ErpZone(
+                "g13",
+                "Orchard",
+                "cordon",
+                (13,),
+                (),
+                1.3,
+                103.8,
+                (ErpBand(time(11), time(19), 1.0),),
+                (),
+            )
+            coordinator.data = ErpData(date(2026, 11, 23), [zone], 35)
         coordinators[source] = coordinator
     return SingaporeData(**coordinators, sp_accounts={}, options={})
 

@@ -5,7 +5,7 @@ times, pump prices and beach water quality."""
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import datetime, time, timedelta
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -26,6 +26,7 @@ from homeassistant.const import (
     UnitOfTemperature,
 )
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.util import dt as dt_util
@@ -54,6 +55,7 @@ from .entity import (
     DEVICE_CARPARK,
     DEVICE_COE,
     DEVICE_ENERGY,
+    DEVICE_ERP,
     DEVICE_EV_CHARGERS,
     DEVICE_FINANCE,
     DEVICE_FLOOD,
@@ -67,6 +69,12 @@ from .entity import (
     PUMP_BRAND_NAMES,
     SingaporeEntity,
     pump_device,
+)
+from .erp_coordinator import (
+    SGT,
+    ErpCoordinator,
+    ErpZone,
+    distance_km,
 )
 from .ev_charger_coordinator import EvChargerCoordinator
 from .flood_coordinator import FloodAlertCoordinator
@@ -304,6 +312,8 @@ async def async_setup_entry(
         entry.async_on_unload(
             async_setup_beach_sensors(beaches, eid, async_add_entities)
         )
+    if (erp := data.erp) is not None:
+        entry.async_on_unload(async_setup_erp_sensors(erp, eid, async_add_entities))
 
     for unsub in async_setup_sp_account_sensors(
         entry.entry_id, data.sp_accounts, async_add_entities
@@ -1681,6 +1691,149 @@ class SingaporeMallCarparkSensor(SingaporeEntity[MallCarparkCoordinator], Sensor
             attrs[ATTR_LONGITUDE] = carpark.longitude
             distance = carpark.distance_km(
                 self.hass.config.latitude, self.hass.config.longitude
+            )
+            if distance is not None:
+                attrs["distance_km"] = round(distance, 2)
+        return attrs
+
+
+@callback
+def async_setup_erp_sensors(
+    coordinator: ErpCoordinator,
+    entry_id: str,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+):
+    """Add a sensor per tracked ERP zone once the table has loaded; return the unsub.
+
+    The zones come from the options, or are the nearest to home, so they are only
+    known after the first load. Zones that left the list (an options change, or
+    home moved) are dropped from the registry.
+    """
+    known: set[str] = set()
+
+    @callback
+    def _add_new() -> None:
+        data = coordinator.data
+        if data is None:
+            return
+        wanted = {f"{entry_id}_erp_{zone.id}" for zone in data.tracked}
+        registry = er.async_get(coordinator.hass)
+        for reg_entry in er.async_entries_for_config_entry(registry, entry_id):
+            if (
+                reg_entry.translation_key == "erp_zone"
+                and reg_entry.unique_id not in wanted
+            ):
+                registry.async_remove(reg_entry.entity_id)
+        fresh = [zone for zone in data.tracked if zone.id not in known]
+        if not fresh:
+            return
+        known.update(zone.id for zone in fresh)
+        async_add_entities(
+            [SingaporeErpSensor(coordinator, entry_id, zone) for zone in fresh]
+        )
+
+    _add_new()
+    return coordinator.async_add_listener(_add_new)
+
+
+class SingaporeErpSensor(SingaporeEntity[ErpCoordinator], SensorEntity):
+    """The charge (SGD) at one ERP zone right now.
+
+    The state follows the clock, not a poll: a timer rewrites it at the next time the
+    charge changes (or at midnight), so it flips on the minute LTA's table says.
+    """
+
+    _device = DEVICE_ERP
+    _attr_translation_key = "erp_zone"
+    _attr_attribution = (
+        "Rates from LTA's ERP rate table (cars, taxis and light goods vehicles); "
+        "gantry positions from data.gov.sg"
+    )
+    _attr_device_class = None
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = UNIT_COE
+    _attr_suggested_display_precision = 2
+    _unsub_timer: CALLBACK_TYPE | None = None
+
+    def __init__(
+        self, coordinator: ErpCoordinator, entry_id: str, zone: ErpZone
+    ) -> None:
+        super().__init__(coordinator, entry_id, f"erp_{zone.id}")
+        self._zone = zone
+        self._attr_translation_placeholders = {"zone": zone.name}
+
+    def _holidays(self) -> frozenset:
+        """Public holidays from the MOM source, when it is on (none otherwise)."""
+        runtime = getattr(self.coordinator.config_entry, "runtime_data", None)
+        holiday = getattr(runtime, "holiday", None)
+        data = getattr(holiday, "data", None)
+        return frozenset(h.day for h in data or ())
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self._schedule_next()
+        self.async_on_remove(self._cancel_timer)
+
+    @callback
+    def _cancel_timer(self) -> None:
+        if self._unsub_timer is not None:
+            self._unsub_timer()
+            self._unsub_timer = None
+
+    @callback
+    def _schedule_next(self) -> None:
+        self._cancel_timer()
+        now = dt_util.utcnow()
+        change = self._zone.next_change(now, self._holidays())
+        midnight = datetime.combine(
+            now.astimezone(SGT).date() + timedelta(days=1), time(), SGT
+        )
+        when = min(change[0], midnight) if change else midnight
+        self._unsub_timer = async_track_point_in_utc_time(
+            self.hass, self._async_timer, when
+        )
+
+    @callback
+    def _async_timer(self, _now: datetime) -> None:
+        self._unsub_timer = None
+        self._schedule_next()
+        self.async_write_ha_state()
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._schedule_next()
+        super()._handle_coordinator_update()
+
+    @property
+    def native_value(self) -> float | None:
+        if self.coordinator.data is None:
+            return None
+        return self._zone.charge_at(dt_util.utcnow(), self._holidays())
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        data = self.coordinator.data
+        if data is None:
+            return {}
+        now = dt_util.utcnow()
+        holidays = self._holidays()
+        zone = self._zone
+        attrs: dict = {
+            "gantries": list(zone.gantries),
+            "kind": zone.kind,
+            "day_type": zone.day_type(now.astimezone(SGT).date(), holidays),
+            "rates_effective_from": data.effective_from.isoformat(),
+        }
+        if zone.locations:
+            attrs["locations"] = list(zone.locations)
+        if change := zone.next_change(now, holidays):
+            attrs["next_change"] = change[0].isoformat()
+            attrs["next_charge"] = change[1]
+        if zone.latitude is not None and zone.longitude is not None:
+            attrs[ATTR_LATITUDE] = zone.latitude
+            attrs[ATTR_LONGITUDE] = zone.longitude
+            distance = distance_km(
+                zone, (self.hass.config.latitude, self.hass.config.longitude)
             )
             if distance is not None:
                 attrs["distance_km"] = round(distance, 2)

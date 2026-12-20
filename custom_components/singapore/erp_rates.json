@@ -1,0 +1,1105 @@
+{
+ "effective_from": "2026-11-23",
+ "source": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Facts_Figures/Traffic_and_Trips/ERP%20Rates.zip",
+ "zones": [
+  {
+   "id": "g1_2_9_10_11_16_17_18_23",
+   "name": "Bugis-Marina Centre",
+   "kind": "cordon",
+   "gantries": [
+    1,
+    2,
+    9,
+    10,
+    11,
+    16,
+    17,
+    18,
+    23
+   ],
+   "locations": [
+    "Victoria Street",
+    "Nicoll Highway",
+    "Bencoolen Street",
+    "Queen Street",
+    "North Bridge Road",
+    "Beach Road",
+    "Temasek Boulevard",
+    "Republic Boulevard",
+    "River Valley Road"
+   ],
+   "latitude": 1.29873,
+   "longitude": 103.85841,
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g3_5_6_7_19_20_24_25_28_29_72",
+   "name": "Shenton Way-Chinatown",
+   "kind": "cordon",
+   "gantries": [
+    3,
+    5,
+    6,
+    7,
+    19,
+    20,
+    24,
+    25,
+    28,
+    29,
+    72
+   ],
+   "locations": [
+    "Eu Tong Sen Street",
+    "Lim Teck Kim Road",
+    "Anson Road",
+    "Tanjong Pagar Road",
+    "Havelock Road/Clemenceau Ave",
+    "Havelock Road/CTE Exit",
+    "Merchant Road/Clemenceau Ave",
+    "Merchant Road/CTE Exit",
+    "Central Boulevard",
+    "Slip Road from Westbound MCE towards Maxwell Road",
+    "Sheares Avenue towards Sheares Link"
+   ],
+   "latitude": 1.28194,
+   "longitude": 103.84543,
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g4_12_13_14_15_21_22_26_27",
+   "name": "Orchard",
+   "kind": "cordon",
+   "gantries": [
+    4,
+    12,
+    13,
+    14,
+    15,
+    21,
+    22,
+    26,
+    27
+   ],
+   "locations": [
+    "Orchard Link",
+    "Oxley Road",
+    "Orchard Road",
+    "Orchard Turn",
+    "Killiney Road",
+    "Buyong Road",
+    "Kramat Road",
+    "Clemenceau Ave",
+    "Cairnhill Road"
+   ],
+   "latitude": 1.30148,
+   "longitude": 103.83862,
+   "weekday": [
+    [
+     "11:00",
+     "11:05",
+     0.5
+    ],
+    [
+     "11:05",
+     "18:55",
+     1.0
+    ],
+    [
+     "18:55",
+     "19:00",
+     0.5
+    ]
+   ],
+   "saturday": []
+  },
+  {
+   "id": "g47_49",
+   "name": "YMCA Gantry and Fort Canning Tunnel Gantry",
+   "kind": "cordon",
+   "gantries": [
+    47,
+    49
+   ],
+   "latitude": 1.29788,
+   "longitude": 103.84719,
+   "weekday": [
+    [
+     "11:00",
+     "11:05",
+     0.5
+    ],
+    [
+     "11:05",
+     "18:55",
+     1.0
+    ],
+    [
+     "18:55",
+     "19:00",
+     0.5
+    ]
+   ],
+   "saturday": []
+  },
+  {
+   "id": "g48",
+   "name": "Handy Road Gantry",
+   "kind": "cordon",
+   "gantries": [
+    48
+   ],
+   "latitude": 1.29874,
+   "longitude": 103.84806,
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g61_62_64_69",
+   "name": "New Bridge Road, South Bridge Road, Southbound Fullerton Road, and Southbound Bayfront Ave Gantries",
+   "kind": "cordon",
+   "gantries": [
+    61,
+    62,
+    64,
+    69
+   ],
+   "latitude": 1.2873,
+   "longitude": 103.85284,
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g60_63_66",
+   "name": "Eu Tong Sen St at Central, Northbound Fullerton Road, and Northbound Bayfront Ave Gantries",
+   "kind": "cordon",
+   "gantries": [
+    60,
+    63,
+    66
+   ],
+   "latitude": 1.28693,
+   "longitude": 103.85397,
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g59",
+   "name": "Upper Boon Keng Road near Lorong 1 Geylang",
+   "kind": "arterial",
+   "gantries": [
+    59
+   ],
+   "latitude": 1.31366,
+   "longitude": 103.87061,
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g43_44",
+   "name": "Dunearn Road eastbound after Dunkirk Avenue",
+   "kind": "arterial",
+   "gantries": [
+    43,
+    44
+   ],
+   "latitude": 1.32136,
+   "longitude": 103.82447,
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g58",
+   "name": "Geylang Bahru westbound after Geylang Bahru Terrace",
+   "kind": "arterial",
+   "gantries": [
+    58
+   ],
+   "latitude": 1.32015,
+   "longitude": 103.87176,
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g70",
+   "name": "Geylang Road westbound before Kallang River",
+   "kind": "arterial",
+   "gantries": [
+    70
+   ],
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g57",
+   "name": "Kallang Bahru from PIE",
+   "kind": "arterial",
+   "gantries": [
+    57
+   ],
+   "latitude": 1.32194,
+   "longitude": 103.87284,
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g40_71",
+   "name": "Bendemeer Road Southbound after Woodsville Interchange, Woodsville Tunnel",
+   "kind": "arterial",
+   "gantries": [
+    40,
+    71
+   ],
+   "latitude": 1.32725,
+   "longitude": 103.86847,
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g39",
+   "name": "Thomson Road southbound after Toa Payoh Rise",
+   "kind": "arterial",
+   "gantries": [
+    39
+   ],
+   "latitude": 1.33629,
+   "longitude": 103.83721,
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g56",
+   "name": "Lorong 6 Toa Payoh from Braddell Road",
+   "kind": "arterial",
+   "gantries": [
+    56
+   ],
+   "latitude": 1.34087,
+   "longitude": 103.85339,
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g55",
+   "name": "Upper Bt Timah Road southbound after Hume Ave",
+   "kind": "arterial",
+   "gantries": [
+    55
+   ],
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g36",
+   "name": "AYE between Portsdown Road and Alexandra Road",
+   "kind": "expressway",
+   "gantries": [
+    36
+   ],
+   "latitude": 1.28674,
+   "longitude": 103.7968,
+   "weekday": [
+    [
+     "08:00",
+     "08:05",
+     0.5
+    ],
+    [
+     "08:05",
+     "08:30",
+     1.0
+    ],
+    [
+     "08:30",
+     "08:35",
+     1.5
+    ],
+    [
+     "08:35",
+     "08:55",
+     2.0
+    ],
+    [
+     "08:55",
+     "09:00",
+     1.0
+    ]
+   ],
+   "saturday": []
+  },
+  {
+   "id": "g52_53_74",
+   "name": "Citybound AYE Set of 3 gantries - After Jurong Town Hall, Clementi Avenue 6 into AYE, Clementi Avenue 2 into AYE",
+   "kind": "expressway",
+   "gantries": [
+    52,
+    53,
+    74
+   ],
+   "weekday": [
+    [
+     "07:00",
+     "07:05",
+     0.5
+    ],
+    [
+     "07:05",
+     "07:30",
+     1.0
+    ],
+    [
+     "07:30",
+     "07:35",
+     2.5
+    ],
+    [
+     "07:35",
+     "07:55",
+     4.0
+    ],
+    [
+     "07:55",
+     "08:00",
+     3.0
+    ],
+    [
+     "08:00",
+     "08:30",
+     2.0
+    ],
+    [
+     "08:30",
+     "08:35",
+     2.5
+    ],
+    [
+     "08:35",
+     "08:55",
+     3.0
+    ],
+    [
+     "08:55",
+     "09:00",
+     2.5
+    ],
+    [
+     "09:00",
+     "09:25",
+     2.0
+    ],
+    [
+     "09:25",
+     "09:30",
+     1.5
+    ],
+    [
+     "09:30",
+     "09:55",
+     1.0
+    ],
+    [
+     "09:55",
+     "10:00",
+     0.5
+    ],
+    [
+     "17:30",
+     "17:35",
+     1.5
+    ],
+    [
+     "17:35",
+     "17:55",
+     3.0
+    ],
+    [
+     "17:55",
+     "18:00",
+     2.0
+    ],
+    [
+     "18:00",
+     "18:25",
+     1.0
+    ],
+    [
+     "18:25",
+     "18:30",
+     0.5
+    ]
+   ],
+   "saturday": []
+  },
+  {
+   "id": "g41",
+   "name": "Tuasbound AYE - After North Buona Vista",
+   "kind": "expressway",
+   "gantries": [
+    41
+   ],
+   "weekday": [
+    [
+     "17:00",
+     "17:05",
+     0.5
+    ],
+    [
+     "17:05",
+     "17:30",
+     1.0
+    ],
+    [
+     "17:30",
+     "17:35",
+     2.0
+    ],
+    [
+     "17:35",
+     "17:55",
+     3.0
+    ],
+    [
+     "17:55",
+     "18:00",
+     2.5
+    ],
+    [
+     "18:00",
+     "18:30",
+     2.0
+    ],
+    [
+     "18:30",
+     "18:35",
+     2.5
+    ],
+    [
+     "18:35",
+     "18:55",
+     3.0
+    ],
+    [
+     "18:55",
+     "19:00",
+     2.0
+    ],
+    [
+     "19:00",
+     "19:25",
+     1.0
+    ],
+    [
+     "19:25",
+     "19:30",
+     0.5
+    ]
+   ],
+   "saturday": []
+  },
+  {
+   "id": "g54",
+   "name": "BKE between Dairy Farm Road and PIE",
+   "kind": "expressway",
+   "gantries": [
+    54
+   ],
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g31_33_34",
+   "name": "CTE after Braddell Road, Serangoon Road, and Balestier slip road",
+   "kind": "expressway",
+   "gantries": [
+    31,
+    33,
+    34
+   ],
+   "latitude": 1.32372,
+   "longitude": 103.85813,
+   "weekday": [
+    [
+     "07:30",
+     "07:35",
+     0.5
+    ],
+    [
+     "07:35",
+     "08:00",
+     1.0
+    ],
+    [
+     "08:00",
+     "08:05",
+     2.0
+    ],
+    [
+     "08:05",
+     "08:30",
+     3.0
+    ],
+    [
+     "08:30",
+     "08:35",
+     3.5
+    ],
+    [
+     "08:35",
+     "08:55",
+     4.0
+    ],
+    [
+     "08:55",
+     "09:00",
+     3.5
+    ],
+    [
+     "09:00",
+     "09:25",
+     3.0
+    ],
+    [
+     "09:25",
+     "09:30",
+     2.5
+    ],
+    [
+     "09:30",
+     "09:55",
+     2.0
+    ],
+    [
+     "09:55",
+     "10:00",
+     1.0
+    ]
+   ],
+   "saturday": []
+  },
+  {
+   "id": "g68",
+   "name": "CTE slip road to PIE (Changi) / Serangoon Road",
+   "kind": "expressway",
+   "gantries": [
+    68
+   ],
+   "weekday": [
+    [
+     "07:30",
+     "07:35",
+     0.5
+    ],
+    [
+     "07:35",
+     "08:00",
+     1.0
+    ],
+    [
+     "08:00",
+     "08:05",
+     2.0
+    ],
+    [
+     "08:05",
+     "08:30",
+     3.0
+    ],
+    [
+     "08:30",
+     "08:35",
+     4.0
+    ],
+    [
+     "08:35",
+     "08:55",
+     5.0
+    ],
+    [
+     "08:55",
+     "09:00",
+     4.5
+    ],
+    [
+     "09:00",
+     "09:25",
+     4.0
+    ],
+    [
+     "09:25",
+     "09:30",
+     3.5
+    ],
+    [
+     "09:30",
+     "09:55",
+     3.0
+    ],
+    [
+     "09:55",
+     "10:00",
+     1.5
+    ]
+   ],
+   "saturday": []
+  },
+  {
+   "id": "g35",
+   "name": "CTE between Ang Mo Kio Ave 1 and Braddell Road",
+   "kind": "expressway",
+   "gantries": [
+    35
+   ],
+   "weekday": [
+    [
+     "07:00",
+     "07:05",
+     0.5
+    ],
+    [
+     "07:05",
+     "08:00",
+     1.0
+    ],
+    [
+     "08:00",
+     "08:05",
+     2.0
+    ],
+    [
+     "08:05",
+     "09:25",
+     3.0
+    ],
+    [
+     "09:25",
+     "09:30",
+     2.0
+    ],
+    [
+     "09:30",
+     "09:55",
+     1.0
+    ],
+    [
+     "09:55",
+     "10:00",
+     0.5
+    ]
+   ],
+   "saturday": []
+  },
+  {
+   "id": "g46_67",
+   "name": "CTE northbound between PIE and Braddell Road, PIE to CTE northbound before Braddell Road",
+   "kind": "expressway",
+   "gantries": [
+    46,
+    67
+   ],
+   "weekday": [
+    [
+     "17:30",
+     "17:35",
+     2.0
+    ],
+    [
+     "17:35",
+     "17:55",
+     4.0
+    ],
+    [
+     "17:55",
+     "18:00",
+     3.5
+    ],
+    [
+     "18:00",
+     "18:55",
+     3.0
+    ],
+    [
+     "18:55",
+     "19:00",
+     2.5
+    ],
+    [
+     "19:00",
+     "19:25",
+     2.0
+    ],
+    [
+     "19:25",
+     "19:30",
+     1.0
+    ]
+   ],
+   "saturday": []
+  },
+  {
+   "id": "g51",
+   "name": "CTE northbound between Jalan Bahagia and PIE",
+   "kind": "expressway",
+   "gantries": [
+    51
+   ],
+   "weekday": [
+    [
+     "17:30",
+     "17:35",
+     0.5
+    ],
+    [
+     "17:35",
+     "17:55",
+     1.0
+    ],
+    [
+     "17:55",
+     "18:00",
+     0.5
+    ]
+   ],
+   "saturday": []
+  },
+  {
+   "id": "g30",
+   "name": "ECP (City)",
+   "kind": "expressway",
+   "gantries": [
+    30
+   ],
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g73",
+   "name": "ECP Eastbound before KPE",
+   "kind": "expressway",
+   "gantries": [
+    73
+   ],
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g80",
+   "name": "KPE slip road into citybound ECP",
+   "kind": "expressway",
+   "gantries": [
+    80
+   ],
+   "latitude": 1.29388,
+   "longitude": 103.87538,
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g50",
+   "name": "KPE southbound after Defu Flyover",
+   "kind": "expressway",
+   "gantries": [
+    50
+   ],
+   "weekday": [
+    [
+     "07:30",
+     "07:35",
+     1.5
+    ],
+    [
+     "07:35",
+     "08:00",
+     3.0
+    ],
+    [
+     "08:00",
+     "08:05",
+     3.5
+    ],
+    [
+     "08:05",
+     "08:30",
+     4.0
+    ],
+    [
+     "08:30",
+     "08:35",
+     4.5
+    ],
+    [
+     "08:35",
+     "08:55",
+     5.0
+    ],
+    [
+     "08:55",
+     "09:00",
+     3.0
+    ],
+    [
+     "09:00",
+     "09:25",
+     1.0
+    ],
+    [
+     "09:25",
+     "09:30",
+     0.5
+    ]
+   ],
+   "saturday": []
+  },
+  {
+   "id": "g90_91",
+   "name": "MCE Westbound before exit to Central Boulevard and before exit to Maxwell Rd",
+   "kind": "expressway",
+   "gantries": [
+    90,
+    91
+   ],
+   "latitude": 1.27282,
+   "longitude": 103.86185,
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g92_93",
+   "name": "MCE eastbound after entry from Maxwell Road, on slip road after Marina Boulevard",
+   "kind": "expressway",
+   "gantries": [
+    92,
+    93
+   ],
+   "latitude": 1.27285,
+   "longitude": 103.86113,
+   "weekday": [],
+   "saturday": []
+  },
+  {
+   "id": "g32_45",
+   "name": "PIE after Kallang Bahru exit, PIE Slip Road into Bendeemer Rd",
+   "kind": "expressway",
+   "gantries": [
+    32,
+    45
+   ],
+   "latitude": 1.32627,
+   "longitude": 103.87046,
+   "weekday": [
+    [
+     "07:30",
+     "07:35",
+     0.5
+    ],
+    [
+     "07:35",
+     "08:00",
+     1.0
+    ],
+    [
+     "08:00",
+     "08:05",
+     1.5
+    ],
+    [
+     "08:05",
+     "08:30",
+     2.0
+    ],
+    [
+     "08:30",
+     "08:35",
+     3.0
+    ],
+    [
+     "08:35",
+     "08:55",
+     4.0
+    ],
+    [
+     "08:55",
+     "09:00",
+     3.0
+    ],
+    [
+     "09:00",
+     "09:25",
+     2.0
+    ],
+    [
+     "09:25",
+     "09:30",
+     1.5
+    ],
+    [
+     "09:30",
+     "09:55",
+     1.0
+    ],
+    [
+     "09:55",
+     "10:00",
+     0.5
+    ]
+   ],
+   "saturday": []
+  },
+  {
+   "id": "g37_38",
+   "name": "PIE eastbound after Adam Road and Mount Pleasant slip road into the eastbound PIE",
+   "kind": "expressway",
+   "gantries": [
+    37,
+    38
+   ],
+   "latitude": 1.32914,
+   "longitude": 103.82411,
+   "weekday": [
+    [
+     "07:30",
+     "07:35",
+     1.0
+    ],
+    [
+     "07:35",
+     "07:55",
+     2.0
+    ],
+    [
+     "07:55",
+     "08:00",
+     1.5
+    ],
+    [
+     "08:00",
+     "08:55",
+     1.0
+    ],
+    [
+     "08:55",
+     "09:00",
+     0.5
+    ]
+   ],
+   "saturday": []
+  },
+  {
+   "id": "g42",
+   "name": "PIE slip road into CTE",
+   "kind": "expressway",
+   "gantries": [
+    42
+   ],
+   "latitude": 1.32901,
+   "longitude": 103.86462,
+   "weekday": [
+    [
+     "07:30",
+     "07:35",
+     0.5
+    ],
+    [
+     "07:35",
+     "08:00",
+     1.0
+    ],
+    [
+     "08:00",
+     "08:05",
+     2.0
+    ],
+    [
+     "08:05",
+     "08:30",
+     3.0
+    ],
+    [
+     "08:30",
+     "08:35",
+     3.5
+    ],
+    [
+     "08:35",
+     "08:55",
+     4.0
+    ],
+    [
+     "08:55",
+     "09:00",
+     3.5
+    ],
+    [
+     "09:00",
+     "09:25",
+     3.0
+    ],
+    [
+     "09:25",
+     "09:30",
+     2.5
+    ],
+    [
+     "09:30",
+     "09:55",
+     2.0
+    ],
+    [
+     "09:55",
+     "10:00",
+     1.0
+    ]
+   ],
+   "saturday": []
+  },
+  {
+   "id": "g65",
+   "name": "PIE westbound before Eunos Link",
+   "kind": "expressway",
+   "gantries": [
+    65
+   ],
+   "latitude": 1.32856,
+   "longitude": 103.91163,
+   "weekday": [
+    [
+     "08:00",
+     "08:05",
+     0.5
+    ],
+    [
+     "08:05",
+     "08:30",
+     1.0
+    ],
+    [
+     "08:30",
+     "08:35",
+     1.5
+    ],
+    [
+     "08:35",
+     "08:55",
+     2.0
+    ],
+    [
+     "08:55",
+     "09:00",
+     1.5
+    ],
+    [
+     "09:00",
+     "09:25",
+     1.0
+    ],
+    [
+     "09:25",
+     "09:30",
+     0.5
+    ]
+   ],
+   "saturday": []
+  }
+ ]
+}
