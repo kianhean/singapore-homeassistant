@@ -14,6 +14,10 @@ fixes can be pulled in:
 - ``PeriodReading.peer_average`` / ``peer_efficient``: ``_parse_utility``
   keeps each billed period's ``peer_comparison`` (similar homes) instead of
   dropping it.
+- ``_fetch_usage_with`` reads the AMI slots whenever no electricity was billed
+  (upstream only did when nothing at all was billed), so a premise with billed
+  water but electricity from an Open Electricity Market retailer keeps its
+  electricity.
 
 The Home Assistant glue lives one level up in ``sp_account_coordinator.py``,
 ``sp_account_sensor.py`` and ``config_flow.py``.

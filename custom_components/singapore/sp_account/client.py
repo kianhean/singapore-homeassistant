@@ -1876,13 +1876,10 @@ class SpGroupClient:
             meter_reading, meter_registers = meter_future.result()
             ppms_credit, ppms_updated_at = ppms_future.result()
             ami_hourly, ami_daily = ami_future.result()
-        if (
-            electricity is None
-            and water is None
-            and gas is None
-            and (ami_hourly or ami_daily)
-        ):
-            # A premise activated days ago has AMI slots before its first bill.
+        if electricity is None and (ami_hourly or ami_daily):
+            # A premise activated days ago has AMI slots before its first bill,
+            # and one on an Open Electricity Market retailer has billed water
+            # but no billed electricity series, yet its meter still reports.
             electricity = UtilitySeries(
                 total=0.0, unit=UNIT_KWH, periods=(), average=None, comparison=None
             )

@@ -267,3 +267,11 @@ def billed_totals_from_charts_payload(
         return total
 
     return _sum("elec"), _sum("water")
+
+
+def gas_only_transport() -> FixtureTransport:
+    """A gas-only premise with no smart meter, so no AMI electricity either."""
+    return FixtureTransport(
+        charts_fixture="jarvis_charts_gas.json",
+        responses={JARVIS_AMI_PATH: HttpResponse(404, b"{}")},
+    )
