@@ -45,7 +45,7 @@ _COE_URL = (
 )
 _WEATHER_URL = "https://api-open.data.gov.sg/v2/real-time/api/two-hr-forecast"
 _FOUR_DAY_URL = "https://api-open.data.gov.sg/v2/real-time/api/four-day-outlook"
-_WEATHER_READING_URL = "https://api.data.gov.sg/v1/environment/air-temperature"
+_WEATHER_READING_URL = "https://api-open.data.gov.sg/v2/real-time/api/air-temperature"
 _PSI_URL = "https://api-open.data.gov.sg/v2/real-time/api/psi"
 _HOLIDAY_URL = "https://www.mom.gov.sg/employment-practices/public-holidays"
 _TRAIN_URL = "https://www.mytransport.sg/trainstatus#"

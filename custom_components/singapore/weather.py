@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import datetime
+from dataclasses import replace
+from datetime import datetime, time, timedelta, timezone
 
 from homeassistant.components.weather import (
     Forecast,
@@ -24,6 +25,8 @@ from .weather_coordinator import SingaporeWeatherCoordinator, _wind_direction_to
 _LOGGER = logging.getLogger(__name__)
 
 PARALLEL_UPDATES = 0
+
+SGT = timezone(timedelta(hours=8))
 
 _CONDITION_MAP = {
     "fair": "sunny",
@@ -114,10 +117,27 @@ class SingaporeAreaWeatherEntity(
         t = self.coordinator.data.readings.temperature
         if t is not None:
             return t
-        fc = self.coordinator.data.four_day_forecast
+        fc = self._daily_entries()
         if fc:
             return fc[0].temp_high
         return None
+
+    def _daily_entries(self) -> list:
+        """The 4-day outlook, with today filled in from the 24-hour forecast.
+
+        NEA's outlook starts tomorrow once it's evening, so a card looking up
+        today's high/low finds nothing; the 24-hour forecast's general block
+        (island-wide high, low, condition) stands in for today.
+        """
+        data = self.coordinator.data
+        fc = list(data.four_day_forecast or [])
+        general = data.general_forecast
+        if general is None:
+            return fc
+        today = datetime.now(SGT).date()
+        if any(e.date.astimezone(SGT).date() == today for e in fc):
+            return fc
+        return [replace(general, date=datetime.combine(today, time(), SGT)), *fc]
 
     @property
     def condition(self) -> str | None:
@@ -159,7 +179,7 @@ class SingaporeAreaWeatherEntity(
         """Return the 4-day outlook as daily forecasts in native units."""
         if self.coordinator.data is None:
             return None
-        fc = self.coordinator.data.four_day_forecast
+        fc = self._daily_entries()
         if not fc:
             return None
 

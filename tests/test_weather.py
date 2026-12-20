@@ -374,3 +374,76 @@ def test_map_condition_clear_night_when_sun_is_down(monkeypatch):
     assert w._map_condition("Fair and Warm", object()) == "clear-night"
     assert w._map_condition("Fair", None) == "sunny"
     assert w._map_condition("Light Showers", object()) == "rainy"
+
+
+def _general_payload():
+    return {
+        "data": {
+            "records": [
+                {
+                    "periods": [],
+                    "general": {
+                        "validPeriod": {
+                            "start": "2026-12-20T18:00:00+08:00",
+                            "end": "2026-12-21T18:00:00+08:00",
+                        },
+                        "temperature": {"high": 34, "low": 24},
+                        "relativeHumidity": {"high": 90, "low": 55},
+                        "wind": {"direction": "NNE", "speed": {"low": 15, "high": 25}},
+                        "forecast": {"code": "PS", "text": "Passing Showers"},
+                    },
+                }
+            ]
+        }
+    }
+
+
+def test_parse_general_forecast():
+    from custom_components.singapore.weather_coordinator import _parse_general
+
+    entry = _parse_general(_general_payload())
+    assert entry.date.isoformat() == "2026-12-20T00:00:00+08:00"
+    assert (entry.temp_high, entry.temp_low) == (34.0, 24.0)
+    assert entry.condition_text == "Passing Showers"
+    assert _parse_general({"data": {"records": [{"periods": []}]}}) is None
+
+
+def test_daily_forecast_prepends_today_from_general_forecast():
+    from datetime import timedelta, timezone
+    from unittest.mock import patch
+
+    from custom_components.singapore import weather as weather_mod
+    from custom_components.singapore.weather_coordinator import _parse_general
+
+    sgt = timezone(timedelta(hours=8))
+    data = _hourly_data()
+    data.general_forecast = _parse_general(_general_payload())
+    data.four_day_forecast = [
+        FourDayForecastEntry(
+            date=datetime(2026, 12, 21, tzinfo=sgt),
+            condition_text="Thundery Showers",
+            temp_high=33.0,
+            temp_low=25.0,
+        )
+    ]
+    ent = SingaporeAreaWeatherEntity(_coordinator(data), "entry1", "Bedok")
+
+    class _Now(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 20, 21, 0, tzinfo=tz)
+
+    with patch.object(weather_mod, "datetime", _Now):
+        fc = ent._async_forecast_daily()
+        assert [f["datetime"][:10] for f in fc] == ["2026-12-20", "2026-12-21"]
+        assert fc[0]["native_temperature"] == 34.0
+        assert fc[0]["native_templow"] == 24.0
+
+        # Outlook already has today: nothing is prepended.
+        data.four_day_forecast.insert(
+            0,
+            FourDayForecastEntry(
+                date=datetime(2026, 12, 20, tzinfo=sgt), condition_text="Cloudy"
+            ),
+        )
+        assert len(ent._async_forecast_daily()) == 2

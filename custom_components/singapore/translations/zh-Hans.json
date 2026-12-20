@@ -93,6 +93,9 @@
       "rainfall": {
         "name": "降雨量"
       },
+      "rainfall_nearby": {
+        "name": "附近最大降雨量"
+      },
       "train_status": {
         "name": "状态",
         "state": {

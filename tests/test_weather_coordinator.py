@@ -923,3 +923,125 @@ def test_parse_weather_without_valid_period_uses_timestamp_or_now():
         {"items": [{"forecasts": [{"area": "Bedok", "forecast": "Fair"}]}]}
     )
     assert no_times.areas["Bedok"].valid_start is not None
+
+
+# ---------------------------------------------------------------------------
+# v2 readings + max rainfall within a radius
+# ---------------------------------------------------------------------------
+
+_HOME = (1.3000, 103.8000)
+
+
+def _rain_payload():
+    """v2 rainfall: stations at ~0.5, ~2, ~2.5 and ~8 km from _HOME."""
+    return {
+        "code": 0,
+        "data": {
+            "stations": [
+                {
+                    "id": "S1",
+                    "name": "Near",
+                    "location": {"latitude": 1.3045, "longitude": 103.8},
+                },
+                {
+                    "id": "S2",
+                    "name": "Mid",
+                    "location": {"latitude": 1.3180, "longitude": 103.8},
+                },
+                {
+                    "id": "S3",
+                    "name": "Edge",
+                    "location": {"latitude": 1.3, "longitude": 103.8225},
+                },
+                {
+                    "id": "S4",
+                    "name": "Far",
+                    "location": {"latitude": 1.3720, "longitude": 103.8},
+                },
+            ],
+            "readings": [
+                {
+                    "timestamp": "2026-12-20T20:50:00+08:00",
+                    "data": [{"stationId": "S1", "value": 9}],
+                },
+                {
+                    "timestamp": "2026-12-20T20:55:00+08:00",
+                    "data": [
+                        {"stationId": "S1", "value": 0},
+                        {"stationId": "S2", "value": 2.4},
+                        {"stationId": "S3", "value": 1.0},
+                        {"stationId": "S4", "value": 12.0},
+                    ],
+                },
+            ],
+        },
+    }
+
+
+def test_v2_rows_use_the_newest_timestamp():
+    rows = _extract_readings_rows(_rain_payload())
+    assert [r["stationId"] for r in rows] == ["S1", "S2", "S3", "S4"]
+
+
+def test_v2_nearest_station_reading():
+    from custom_components.singapore.weather_coordinator import _parse_reading_payload
+
+    value, station = _parse_reading_payload(_rain_payload(), _HOME)
+    assert value == 0
+    assert station.station_id == "S1"
+
+
+def test_rain_nearby_is_the_max_inside_the_radius():
+    from custom_components.singapore.weather_coordinator import _parse_rain_nearby
+
+    nearby = _parse_rain_nearby(_rain_payload(), _HOME, radius_km=3.0)
+    # S4 (12 mm) is ~8 km away and ignored; S2 is the heaviest within 3 km.
+    assert nearby.station_id == "S2"
+    assert nearby.value == 2.4
+    assert nearby.stations == 3
+    assert nearby.radius_km == 3.0
+    assert 1.9 < nearby.distance_km < 2.1
+
+
+def test_rain_nearby_none_without_gauges_in_radius():
+    from custom_components.singapore.weather_coordinator import _parse_rain_nearby
+
+    assert _parse_rain_nearby(_rain_payload(), (1.45, 103.95)) is None
+    assert _parse_rain_nearby({}, _HOME) is None
+
+
+def test_rain_nearby_tie_keeps_nearer_gauge():
+    from custom_components.singapore.weather_coordinator import _parse_rain_nearby
+
+    payload = _rain_payload()
+    payload["data"]["readings"][1]["data"] = [
+        {"stationId": "S2", "value": 1.0},
+        {"stationId": "S1", "value": 1.0},
+    ]
+    assert _parse_rain_nearby(payload, _HOME).station_id == "S1"
+
+
+async def test_aggregated_readings_carry_rain_nearby():
+    import asyncio
+
+    from custom_components.singapore import weather_coordinator as wc
+
+    async def fake_fetch(_s, _sem, _url, key, _h, _l, home):
+        if key == "precipitation":
+            return 0.0, None, wc._parse_rain_nearby(_rain_payload(), home)
+        return 1.0, None, None
+
+    with patch.object(wc, "_fetch_reading", fake_fetch):
+        readings = await wc._fetch_aggregated_readings(
+            MagicMock(), asyncio.Semaphore(1), home=_HOME
+        )
+    assert readings.rain_nearby.value == 2.4
+
+
+def test_readings_use_v2_endpoints():
+    from custom_components.singapore.weather_coordinator import _READINGS_ENDPOINTS
+
+    assert all(
+        u.startswith("https://api-open.data.gov.sg/v2/real-time/api/")
+        for u in _READINGS_ENDPOINTS.values()
+    )

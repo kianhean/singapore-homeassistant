@@ -149,6 +149,7 @@ island-wide average when station coordinates are unavailable). Each sensor expos
 | `sensor.weather_wind_speed` | Weather Wind Speed | km/h | Wind speed at nearest station |
 | `sensor.weather_wind_bearing` | Weather Wind Bearing | ° | Wind direction at nearest station |
 | `sensor.weather_rainfall` | Weather Rainfall | mm | Rainfall at nearest station |
+| `sensor.weather_max_rainfall_nearby` | Weather Max rainfall nearby | mm | Heaviest rainfall among the gauges within 3 km of home (`station`, `station_id`, `distance_km`, `radius_km`, `stations_in_radius`); a single gauge often misses a localised shower |
 
 <p align="center">
   <img src="../images/weather-overview.jpeg" alt="Singapore Weather entity list showing area forecasts alongside humidity, rainfall, temperature, wind bearing, and wind speed sensors" width="320">

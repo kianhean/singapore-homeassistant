@@ -93,6 +93,9 @@
       "rainfall": {
         "name": "மழைப்பொழிவு"
       },
+      "rainfall_nearby": {
+        "name": "அருகிலுள்ள அதிகபட்ச மழை"
+      },
       "train_status": {
         "name": "நிலை",
         "state": {

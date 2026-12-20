@@ -93,6 +93,9 @@
       "rainfall": {
         "name": "Rainfall"
       },
+      "rainfall_nearby": {
+        "name": "Max rainfall nearby"
+      },
       "train_status": {
         "name": "Status",
         "state": {
