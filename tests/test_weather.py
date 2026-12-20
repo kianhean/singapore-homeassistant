@@ -1,11 +1,15 @@
 """Tests for Singapore weather entity behavior."""
 
+import logging
 from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.singapore.weather import SingaporeAreaWeatherEntity
+from custom_components.singapore.weather import (
+    SingaporeAreaWeatherEntity,
+    _map_condition,
+)
 from custom_components.singapore.weather_coordinator import (
     FourDayForecastEntry,
     RegionalForecastPeriod,
@@ -325,3 +329,38 @@ def test_hourly_forecast_none_without_regional_data():
         _coordinator(_hourly_data(periods=[])), "entry1", "Bedok"
     )
     assert ent._async_forecast_hourly() is None
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Heavy Thundery Showers", "lightning-rainy"),
+        ("Heavy Thundery Showers with Gusty Winds", "lightning-rainy"),
+        ("Heavy Showers", "pouring"),
+        ("Light Showers", "rainy"),
+        ("Fog", "fog"),
+        ("Fair and Warm", "sunny"),
+        ("Fair and Warm (Night)", "clear-night"),
+        ("Partly Cloudy (Night)", "partlycloudy"),
+        # Wording not in the map falls back on its keywords.
+        ("Moderate Thundery Showers", "lightning-rainy"),
+        ("Heavy Rain with Gusty Winds", "pouring"),
+        ("Light Drizzle", "rainy"),
+        ("Hazy (Day)", "fog"),
+        ("Strong Winds", "windy"),
+        ("Overcast", "cloudy"),
+    ],
+)
+def test_map_condition_covers_nea_wording(text, expected):
+    assert _map_condition(text) == expected
+
+
+def test_map_condition_logs_an_unknown_text_once(caplog):
+    caplog.set_level(logging.INFO, logger="custom_components.singapore.weather")
+
+    _map_condition("Sandstorm Advisory")
+    _map_condition("sandstorm advisory")
+
+    assert [r.getMessage() for r in caplog.records].count(
+        "Unmapped NEA forecast text: 'Sandstorm Advisory'"
+    ) == 1
