@@ -249,7 +249,14 @@ ENTITY_SOURCES: dict[str, str] = {
     ),
     **dict.fromkeys(("coe_category", "coe_results"), SOURCE_COE),
     **dict.fromkeys(
-        ("temperature", "humidity", "wind_speed", "wind_bearing", "rainfall"),
+        (
+            "temperature",
+            "humidity",
+            "wind_speed",
+            "wind_bearing",
+            "rainfall",
+            "rainfall_nearby",
+        ),
         SOURCE_WEATHER,
     ),
     **dict.fromkeys(("public_holidays", "public_holiday_today"), SOURCE_HOLIDAY),

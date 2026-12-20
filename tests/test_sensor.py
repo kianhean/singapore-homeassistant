@@ -544,3 +544,33 @@ def test_flood_alerts_sensor_zero_and_none():
     sensor = SingaporeFloodAlertsSensor(_flood_coordinator(None), "e")
     assert sensor.native_value is None
     assert sensor.extra_state_attributes == {}
+
+
+def test_rainfall_nearby_sensor_value_and_attributes():
+    from custom_components.singapore.sensor import SingaporeRainfallNearbySensor
+    from custom_components.singapore.weather_coordinator import RainNearby
+
+    data = WeatherData(
+        areas={},
+        updated_at=None,
+        readings=WeatherReadings(
+            precipitation=0.0,
+            rain_nearby=RainNearby("S2", "Mid", 2.4, 2.0123, 3.0, 3),
+        ),
+    )
+    sensor = SingaporeRainfallNearbySensor(_weather_coordinator(data), "entry1")
+    assert sensor.native_value == 2.4
+    assert sensor.unique_id == "entry1_rainfall_nearby"
+    attrs = sensor.extra_state_attributes
+    assert attrs["station"] == "Mid"
+    assert attrs["distance_km"] == 2.01
+    assert attrs["radius_km"] == 3.0
+    assert attrs["stations_in_radius"] == 3
+
+
+def test_rainfall_nearby_sensor_none_without_gauges():
+    from custom_components.singapore.sensor import SingaporeRainfallNearbySensor
+
+    sensor = SingaporeRainfallNearbySensor(_weather_coordinator(), "entry1")
+    assert sensor.native_value is None
+    assert "station" not in sensor.extra_state_attributes
