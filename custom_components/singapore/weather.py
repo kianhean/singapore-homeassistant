@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import logging
+import re
+
 from homeassistant.components.weather import (
     Forecast,
     SingleCoordinatorWeatherEntity,
@@ -15,6 +18,8 @@ from homeassistant.util import dt as dt_util
 from . import SingaporeConfigEntry
 from .entity import DEVICE_WEATHER, SingaporeEntity
 from .weather_coordinator import SingaporeWeatherCoordinator, _wind_direction_to_degrees
+
+_LOGGER = logging.getLogger(__name__)
 
 PARALLEL_UPDATES = 0
 
@@ -35,8 +40,20 @@ _CONDITION_MAP = {
     "passing showers": "rainy",
     "showers": "rainy",
     "thundery showers": "lightning-rainy",
+    "heavy thundery showers": "lightning-rainy",
+    "heavy thundery showers with gusty winds": "lightning-rainy",
+    "heavy showers": "pouring",
+    "light showers": "rainy",
+    "fog": "fog",
+    "fair and warm": "sunny",
     "windy": "windy",
 }
+
+# NEA appends "(Day)" or "(Night)" to some texts; the map holds the bare text.
+_DAY_NIGHT_SUFFIX = re.compile(r"\s*\((day|night)\)$")
+
+# NEA texts already logged as unmapped, so each is logged once.
+_UNMAPPED_LOGGED: set[str] = set()
 
 
 async def async_setup_entry(
@@ -203,4 +220,39 @@ class SingaporeAreaWeatherEntity(
 
 
 def _map_condition(text: str) -> str:
-    return _CONDITION_MAP.get(text.strip().lower(), "cloudy")
+    """Map an NEA forecast text to a Home Assistant weather condition.
+
+    A text that is not in the map falls back on its keywords, so new NEA
+    wording for rain or thunder is not reported as cloudy.
+    """
+    raw = text.strip().lower()
+    key = _DAY_NIGHT_SUFFIX.sub("", raw)
+    condition = _CONDITION_MAP.get(raw) or _CONDITION_MAP.get(key)
+    if condition is None:
+        condition = _condition_from_keywords(key)
+        if condition is None:
+            condition = "cloudy"
+            if key not in _UNMAPPED_LOGGED:
+                _UNMAPPED_LOGGED.add(key)
+                _LOGGER.info("Unmapped NEA forecast text: %r", text)
+    if condition == "sunny" and raw.endswith("(night)"):
+        condition = "clear-night"
+    return condition
+
+
+def _condition_from_keywords(text: str) -> str | None:
+    if "thunder" in text:
+        return "lightning-rainy"
+    if "heavy" in text and ("rain" in text or "shower" in text):
+        return "pouring"
+    if any(word in text for word in ("rain", "shower", "drizzle")):
+        return "rainy"
+    if any(word in text for word in ("haz", "mist", "fog")):
+        return "fog"
+    if "wind" in text:
+        return "windy"
+    if "partly cloudy" in text:
+        return "partlycloudy"
+    if "fair" in text:
+        return "sunny"
+    return None

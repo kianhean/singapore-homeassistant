@@ -168,7 +168,9 @@ Example entities: `weather.weather_bedok`, `weather.weather_ang_mo_kio`,
 `weather.weather_woodlands`.
 
 - **Current condition** comes from the area's 2-hour NEA forecast, mapped to an HA
-  condition (`sunny`, `partlycloudy`, `rainy`, `lightning-rainy`, etc.).
+  condition (`sunny`, `partlycloudy`, `rainy`, `lightning-rainy`, etc.). NEA wording that
+  the integration does not know yet is mapped by its keywords (thunder, rain, showers,
+  haze, wind), and logged once at info level.
 - **Current temperature, humidity and wind** come from the live readings above.
 - **Daily forecast** is NEA's Singapore-wide 4-day outlook, with high/low temperature,
   humidity and wind for each day. It is the same for every area.
