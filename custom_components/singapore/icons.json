@@ -387,6 +387,9 @@
           "high": "mdi:alert",
           "advisory": "mdi:biohazard"
         }
+      },
+      "rainfall_nearby": {
+        "default": "mdi:weather-pouring"
       }
     },
     "camera": {

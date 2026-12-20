@@ -31,13 +31,20 @@ UPDATE_INTERVAL = timedelta(minutes=10)
 
 _SGT = timezone(timedelta(hours=8))
 
+# v2 has far more stations than the legacy v1 endpoints (90 vs 9 rainfall gauges
+# on 2026-12-16), so the "nearest station" is much closer to home.
+_READINGS_BASE = "https://api-open.data.gov.sg/v2/real-time/api"
 _READINGS_ENDPOINTS = {
-    "temperature": "https://api.data.gov.sg/v1/environment/air-temperature",
-    "humidity": "https://api.data.gov.sg/v1/environment/relative-humidity",
-    "wind_speed": "https://api.data.gov.sg/v1/environment/wind-speed",
-    "wind_bearing": "https://api.data.gov.sg/v1/environment/wind-direction",
-    "precipitation": "https://api.data.gov.sg/v1/environment/rainfall",
+    "temperature": f"{_READINGS_BASE}/air-temperature",
+    "humidity": f"{_READINGS_BASE}/relative-humidity",
+    "wind_speed": f"{_READINGS_BASE}/wind-speed",
+    "wind_bearing": f"{_READINGS_BASE}/wind-direction",
+    "precipitation": f"{_READINGS_BASE}/rainfall",
 }
+
+# Radius for the "max rainfall nearby" sensor: one gauge often misses a localised
+# shower, so this looks at every gauge around home.
+RAIN_RADIUS_KM = 3.0
 
 _READINGS_CONCURRENCY = 2  # cap parallel requests to avoid 429s
 
@@ -81,6 +88,18 @@ class StationReading:
     average: float
 
 
+@dataclass(frozen=True)
+class RainNearby:
+    """Heaviest rainfall reading among the gauges within ``radius_km`` of home."""
+
+    station_id: str
+    name: str
+    value: float
+    distance_km: float
+    radius_km: float
+    stations: int  # gauges that reported inside the radius
+
+
 @dataclass
 class WeatherReadings:
     """Realtime readings (collection 1459), nearest station to home when available."""
@@ -91,6 +110,7 @@ class WeatherReadings:
     wind_bearing: float | None = None
     precipitation: float | None = None
     stations: dict[str, StationReading] = field(default_factory=dict)
+    rain_nearby: RainNearby | None = None
 
 
 @dataclass
@@ -321,16 +341,19 @@ async def _fetch_aggregated_readings(
     )
     values = {}
     stations: dict[str, StationReading] = {}
+    rain_nearby: RainNearby | None = None
     for key, result in zip(keys, results):
         if isinstance(result, BaseException):
             _LOGGER.debug("Reading %s raised %s; treating as None", key, result)
             values[key] = None
         else:
-            val, station = result
+            val, station, nearby = result
             values[key] = val
             if station is not None:
                 stations[key] = station
-    return WeatherReadings(**values, stations=stations)
+            if nearby is not None:
+                rain_nearby = nearby
+    return WeatherReadings(**values, stations=stations, rain_nearby=rain_nearby)
 
 
 async def _fetch_reading(
@@ -341,13 +364,14 @@ async def _fetch_reading(
     headers: dict[str, str] | None = None,
     limiter: HostLimiter | None = None,
     home: tuple[float, float] | None = None,
-) -> tuple[float | None, StationReading | None]:
-    """Return (value, nearest_station) for a metric endpoint.
+) -> tuple[float | None, StationReading | None, RainNearby | None]:
+    """Return (value, nearest_station, rain_nearby) for a metric endpoint.
 
     When ``home`` and station locations are present, picks the reading from
     the station closest to ``home`` and records it (along with the island-wide
     average) in ``StationReading``. Falls back to the station average when
-    station metadata or home coordinates are unavailable.
+    station metadata or home coordinates are unavailable. ``rain_nearby`` is
+    only worked out for rainfall.
     """
     async with sem:
         response = None
@@ -358,15 +382,19 @@ async def _fetch_reading(
             if response.status != 200:
                 _LOGGER.debug("Skipping %s due to HTTP %s", metric_key, response.status)
                 response.release()
-                return None, None
+                return None, None, None
             payload = await response.json()
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("Skipping %s due to fetch error: %s", metric_key, err)
             if response is not None:
                 response.release()
-            return None, None
+            return None, None, None
 
-    return _parse_reading_payload(payload, home)
+    value, station = _parse_reading_payload(payload, home)
+    nearby = None
+    if metric_key == "precipitation" and home is not None:
+        nearby = _parse_rain_nearby(payload, home)
+    return value, station, nearby
 
 
 async def _fetch_reading_average(
@@ -378,7 +406,7 @@ async def _fetch_reading_average(
     limiter: HostLimiter | None = None,
 ) -> float | None:
     """Return station-average reading for a metric endpoint."""
-    value, _ = await _fetch_reading(
+    value, _, _ = await _fetch_reading(
         session, sem, url, metric_key, headers, limiter, home=None
     )
     return value
@@ -454,6 +482,42 @@ def _parse_reading_payload(
     return average, None
 
 
+def _parse_rain_nearby(
+    payload: dict, home: tuple[float, float], radius_km: float = RAIN_RADIUS_KM
+) -> RainNearby | None:
+    """Heaviest reading among the gauges within ``radius_km`` of ``home``.
+
+    Ties keep the nearer gauge. None when no gauge inside the radius reported.
+    """
+    locations = _extract_station_locations(payload)
+    best: RainNearby | None = None
+    count = 0
+    for row in _extract_readings_rows(payload):
+        if not isinstance(row, dict):
+            continue
+        val = _to_float(row.get("value"))
+        sid = str(row.get("station_id") or row.get("stationId") or "").strip()
+        info = locations.get(sid)
+        if val is None or info is None:
+            continue
+        name, lat, lon = info
+        dist = _haversine_km(home[0], home[1], lat, lon)
+        if dist > radius_km:
+            continue
+        count += 1
+        if (
+            best is None
+            or val > best.value
+            or (val == best.value and dist < best.distance_km)
+        ):
+            best = RainNearby(sid, name, round(val, 2), dist, radius_km, 0)
+    if best is None:
+        return None
+    return RainNearby(
+        best.station_id, best.name, best.value, best.distance_km, radius_km, count
+    )
+
+
 def _extract_readings_rows(payload: dict) -> list[dict]:
     items = payload.get("items") or payload.get("data", {}).get("items") or []
     if items and isinstance(items[0], dict):
@@ -463,6 +527,12 @@ def _extract_readings_rows(payload: dict) -> list[dict]:
 
     rows = payload.get("data", {}).get("readings")
     if isinstance(rows, list):
+        # v2: [{"timestamp": ..., "data": [{"stationId", "value"}, ...]}]
+        timed = [
+            r for r in rows if isinstance(r, dict) and isinstance(r.get("data"), list)
+        ]
+        if timed:
+            return max(timed, key=lambda r: str(r.get("timestamp") or ""))["data"]
         return rows
 
     return []
