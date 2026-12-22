@@ -362,16 +362,16 @@ def device_identifier(entry_id: str, device: str) -> tuple[str, str]:
 def device_info(entry_id: str, device: str) -> DeviceInfo:
     """DeviceInfo for one of the service devices in ``DEVICES``."""
     spec = DEVICES[device]
-    info = DeviceInfo(
+    # Every field goes in the constructor: DeviceInfo is a TypedDict up to HA
+    # 2026.10 and a dataclass from 2026.11, so nothing else works on both.
+    return DeviceInfo(
         identifiers={device_identifier(entry_id, device)},
         name=spec.name,
         manufacturer="Singapore",
         model=spec.model,
         entry_type=DeviceEntryType.SERVICE,
+        configuration_url=spec.configuration_url,
     )
-    if spec.configuration_url is not None:
-        info["configuration_url"] = spec.configuration_url
-    return info
 
 
 class SingaporeEntity(CoordinatorEntity[_CoordinatorT]):

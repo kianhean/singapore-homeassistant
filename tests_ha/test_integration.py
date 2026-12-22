@@ -5,7 +5,6 @@ from __future__ import annotations
 from homeassistant import config_entries
 from homeassistant.components.camera import async_get_image
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import CONCENTRATION_MICROGRAMS_PER_CUBIC_METER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
@@ -90,11 +89,8 @@ async def test_setup_creates_entities_and_unloads(
     assert pm25 is not None
     assert float(pm25.state) == 14
     assert pm25.attributes["device_class"] == "pm25"
-    # Compare against HA's own constant: newer HA spells it with Greek mu (μ).
-    assert (
-        pm25.attributes["unit_of_measurement"]
-        == CONCENTRATION_MICROGRAMS_PER_CUBIC_METER
-    )
+    # HA 2025.4 spells it with the micro sign (U+00B5), newer HA with Greek mu.
+    assert pm25.attributes["unit_of_measurement"] in ("\u00b5g/m³", "\u03bcg/m³")
 
     co = hass.states.get("sensor.air_quality_carbon_monoxide")
     assert co is not None

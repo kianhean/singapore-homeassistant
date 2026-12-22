@@ -486,7 +486,7 @@ def test_pollutant_sensors():
     pm25 = sensors["pm25"]
     assert pm25.unique_id == "entry1_pm25"
     assert pm25.device_class == "pm25"
-    assert pm25.native_unit_of_measurement == "µg/m³"
+    assert pm25.native_unit_of_measurement == "μg/m³"
     assert pm25.native_value == 12.0
     assert pm25.extra_state_attributes["regions"]["central"] == 12.0
 

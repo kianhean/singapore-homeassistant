@@ -10,6 +10,12 @@ release (see CLAUDE.md).
   refreshing a weather entity on demand waits about 4 seconds instead of 18 (#93, fixes #90).
 - Docs: what `homeassistant.update_entity` on a weather entity waits for.
 
+## 0.24.1 (2026-12-22)
+- Fix: no more Home Assistant deprecation warnings for `DeviceInfo['configuration_url']` (stops
+  working in HA 2027.12), the `CONCENTRATION_*` unit constants (removed in 2027.8) and removing
+  the device of a source you turn off (stops working in 2027.8). Units, entities and history
+  stay the same (#91, fixes #88 and #89).
+
 ## 0.24.0 (2026-12-20)
 - New: `sensor.hawker_centres_nearest_closed_today` and `_tomorrow`, the distance from home to
   the nearest hawker centre or market NEA lists as closed that day (every centre island-wide,
