@@ -70,6 +70,7 @@ from .const import (
     FROSTY_FCU_STATUS_PATH,
     FROSTY_GRAPHQL_PATH,
     GOAL_KIND_ELECTRICITY,
+    GRAPHQL_UNAUTHORIZED,
     GREENUP_GRAPHQL_PATH,
     HEADER_ID_TOKEN,
     HTTP_TIMEOUT_SECONDS,
@@ -96,6 +97,9 @@ from .const import (
     PRICEPLAN_PATH,
     PUBLIC_HOST,
     SCOPE_NOT_FOUND,
+    SERVICE_DISTRICT_COOLING,
+    SERVICE_EVA,
+    SERVICE_RECHECK_SECONDS,
     TARIFF_DEFAULT_CONSUMPTION_KWH,
     TOKEN_EXPIRY_BUFFER_SECONDS,
     TRANSPORT_ERROR_CHARS,
@@ -1014,6 +1018,22 @@ def _log_graphql_errors(path: str, body: object) -> None:
         _LOGGER.warning("%s returned GraphQL errors: %s", path, detail)
 
 
+def _graphql_unauthorized(body: object) -> bool:
+    """Whether a GraphQL read was refused only because the account isn't allowed."""
+    if not isinstance(body, dict):
+        return False
+    rows = body.get("errors")
+    return (
+        isinstance(rows, list)
+        and bool(rows)
+        and all(
+            isinstance(row, dict)
+            and fold_text(str(row.get("message") or "")) == GRAPHQL_UNAUTHORIZED
+            for row in rows
+        )
+    )
+
+
 def _graphql_data(body: object) -> dict[str, object] | None:
     if not isinstance(body, dict):
         return None
@@ -1443,6 +1463,11 @@ class SpGroupClient:
         # the map needs the lock the session exchange uses.
         self._reads_lock = threading.Lock()
         self._read_failures: dict[str, str] = {}
+        # The services this account turned out not to have, and when (monotonic)
+        # to ask again: their answer is the same on every poll until the
+        # customer signs up, so it is neither requested nor logged each time.
+        self._unavailable_until: dict[str, float] = {}
+        self._had_fcus = False
 
     @property
     def clock(self) -> Clock:
@@ -1472,6 +1497,31 @@ class SpGroupClient:
         """
         with self._reads_lock:
             return dict(sorted(self._read_failures.items()))
+
+    @property
+    def unavailable_services(self) -> list[str]:
+        """The optional services the account doesn't have (``SERVICE_*``)."""
+        with self._reads_lock:
+            return sorted(self._unavailable_until)
+
+    def _skip_service(self, service: str) -> bool:
+        """Whether ``service`` was refused less than a recheck interval ago."""
+        with self._reads_lock:
+            until = self._unavailable_until.get(service)
+        return until is not None and self._clock.monotonic() < until
+
+    def _note_service_refused(self, service: str) -> bool:
+        """Skip ``service`` until the next recheck; True on the first refusal."""
+        with self._reads_lock:
+            first = service not in self._unavailable_until
+            self._unavailable_until[service] = (
+                self._clock.monotonic() + SERVICE_RECHECK_SECONDS
+            )
+        return first
+
+    def _note_service_answered(self, service: str) -> None:
+        with self._reads_lock:
+            self._unavailable_until.pop(service, None)
 
     def _note_read_failure(self, label: str, reason: str) -> None:
         with self._reads_lock:
@@ -2003,6 +2053,8 @@ class SpGroupClient:
     def _fetch_eva(
         self, session: Session
     ) -> tuple[EvSessionInfo | None, EvChargeInfo | None, EvUnpaidInfo | None]:
+        if self._skip_service(SERVICE_EVA):
+            return None, None, None
         eva_url = f"{B2C_HOST}{EVA_LATEST_SESSION_PATH}"
         response = self._optional_response(
             "GET",
@@ -2017,13 +2069,18 @@ class SpGroupClient:
             # A 403 the host attributes to the grant, not to an enrollment. The
             # generic optional-read line files it as the expected "not signed up"
             # case, which hides the one thing worth acting on: a token that will
-            # never carry these reads until it is re-issued with the scope.
-            _LOGGER.warning(
+            # never carry these reads until it is re-issued with the scope. It is
+            # also every account without EV charging, so say it once, not per poll.
+            first = self._note_service_refused(SERVICE_EVA)
+            _LOGGER.log(
+                logging.WARNING if first else logging.DEBUG,
                 "optional read %s returned HTTP 403: the session's grant does not "
                 "cover Eva, so the Eva sensors stay unset",
                 EVA_LATEST_SESSION_PATH,
             )
             return None, None, None
+        if response.status < 400:
+            self._note_service_answered(SERVICE_EVA)
         label = _read_label("GET", eva_url)
         ev_session = _parse_ev_session(
             _optional_json(
@@ -2041,7 +2098,7 @@ class SpGroupClient:
     def _fetch_fcus(
         self, session: Session, account_number: str | None
     ) -> tuple[FcuInfo, ...]:
-        if not account_number:
+        if not account_number or self._skip_service(SERVICE_DISTRICT_COOLING):
             return ()
         body = self._optional_post(
             session,
@@ -2051,10 +2108,20 @@ class SpGroupClient:
                 "variables": {"utilityAccountNumber": account_number},
             },
         )
+        if _graphql_unauthorized(body) and not self._had_fcus:
+            # How Frosty answers every premise outside Tengah's district cooling.
+            self._note_service_refused(SERVICE_DISTRICT_COOLING)
+            _LOGGER.debug(
+                "%s refused the account: not on district cooling", FROSTY_GRAPHQL_PATH
+            )
+            return ()
         _log_graphql_errors(FROSTY_GRAPHQL_PATH, body)
+        if _graphql_data(body) is not None:
+            self._note_service_answered(SERVICE_DISTRICT_COOLING)
         paired = _parse_paired_fcus(body)
         if not paired:
             return ()
+        self._had_fcus = True
         if len(paired) > MAX_FCU_STATUS_READS:
             _LOGGER.warning(
                 "upstream listed %d paired FCUs, reading the first %d",
