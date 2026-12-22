@@ -32,19 +32,23 @@ from custom_components.singapore.sp_account.const import (
     DEVICE_CLASS_TEMPERATURE,
     EVA_LATEST_SESSION_PATH,
     FROSTY_FCU_STATUS_PATH,
+    FROSTY_GRAPHQL_PATH,
     MAX_FCU_STATUS_READS,
     OPTIONAL_HTTP_TIMEOUT_SECONDS,
     SENSOR_KEY_EV_LAST_CHARGE,
     SENSOR_KEY_FCU,
     SENSOR_KEY_GREENUP_POINTS,
     SENSOR_KEY_UNREAD_NOTIFICATIONS,
+    SERVICE_DISTRICT_COOLING,
+    SERVICE_EVA,
+    SERVICE_RECHECK_SECONDS,
     TARIFF_DEFAULT_CONSUMPTION_KWH,
     UNIT_CELSIUS,
 )
 from custom_components.singapore.sp_account.mapper import sensors_from_usage
 from custom_components.singapore.sp_account.models import PeriodReading, UtilitySeries
 
-from .conftest import FIXED_NOW, FixtureTransport, fixture_client
+from .conftest import FIXED_NOW, FixedClock, FixtureTransport, fixture_client
 
 
 def test_greenup_and_unread_appear_when_payloads_exist() -> None:
@@ -218,6 +222,101 @@ def test_a_denied_eva_scope_is_reported_at_warning(
     assert usage.ev_session is None
     assert "403" in caplog.text
     assert EVA_LATEST_SESSION_PATH in caplog.text
+
+
+FROSTY_UNAUTHORIZED = HttpResponse(
+    200, json.dumps({"data": None, "errors": [{"message": "Unauthorized"}]}).encode()
+)
+
+
+def _paths(transport: FixtureTransport, prefix: str) -> list[str]:
+    paths = [urlparse(req.url).path for req in transport.requests]
+    return [path for path in paths if path.startswith(prefix)]
+
+
+def test_services_the_account_lacks_are_not_polled_or_logged_each_time(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """No EV charging, no Tengah: the same refusal every 30 minutes is noise."""
+    transport = FixtureTransport(
+        responses={
+            EVA_LATEST_SESSION_PATH: HttpResponse(403, b'{"error":"scope_not_found"}'),
+            FROSTY_GRAPHQL_PATH: FROSTY_UNAUTHORIZED,
+        }
+    )
+    clock = FixedClock()
+    client = fixture_client(transport, clock)
+    with caplog.at_level(logging.WARNING):
+        for _ in range(48):  # a day of 30-minute polls
+            client.fetch_usage()
+            clock.elapsed += 30 * 60 - 1
+    assert len(_paths(transport, "/eva/")) == 1
+    assert len(_paths(transport, "/frosty/")) == 1
+    assert caplog.text.count("does not cover Eva") == 1
+    assert "GraphQL errors" not in caplog.text
+    assert client.unavailable_services == [SERVICE_DISTRICT_COOLING, SERVICE_EVA]
+    assert client.read_failures == {}
+
+    # Asked again a day later, still without another warning.
+    caplog.clear()
+    clock.elapsed += 60 * 60
+    with caplog.at_level(logging.WARNING):
+        client.fetch_usage()
+    assert len(_paths(transport, "/eva/")) == 2
+    assert len(_paths(transport, "/frosty/")) == 2
+    assert caplog.text == ""
+
+
+def test_a_service_the_account_signs_up_for_comes_back() -> None:
+    transport = FixtureTransport(
+        responses={
+            EVA_LATEST_SESSION_PATH: HttpResponse(403, b'{"error":"scope_not_found"}')
+        }
+    )
+    clock = FixedClock()
+    client = fixture_client(transport, clock)
+    client.fetch_usage()
+    assert SERVICE_EVA in client.unavailable_services
+
+    transport.responses[EVA_LATEST_SESSION_PATH] = HttpResponse(200, b"{}")
+    clock.elapsed += SERVICE_RECHECK_SECONDS
+    client.fetch_usage()
+    assert SERVICE_EVA not in client.unavailable_services
+    # The reads after the first one are made again too.
+    assert len(_paths(transport, "/eva/")) > 2
+
+
+def test_frosty_still_warns_when_it_had_fcus_or_fails_otherwise(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Only "never had any" is the steady state; the rest takes sensors away."""
+    paired = {"data": {"getPairedFCUs": [{"thingName": "a", "displayName": "A"}]}}
+    transport = FixtureTransport(
+        responses={
+            FROSTY_GRAPHQL_PATH: HttpResponse(200, json.dumps(paired).encode()),
+            FROSTY_FCU_STATUS_PATH: HttpResponse(200, b'{"is_on": true}'),
+        }
+    )
+    client = fixture_client(transport)
+    assert len(client.fetch_usage().fcus) == 1
+    transport.responses[FROSTY_GRAPHQL_PATH] = FROSTY_UNAUTHORIZED
+    for _ in range(2):  # and it keeps asking
+        caplog.clear()
+        with caplog.at_level(logging.WARNING):
+            assert client.fetch_usage().fcus == ()
+        assert "Unauthorized" in caplog.text
+
+    broken = json.dumps({"data": None, "errors": [{"message": "Internal error"}]})
+    other = fixture_client(
+        FixtureTransport(
+            responses={FROSTY_GRAPHQL_PATH: HttpResponse(200, broken.encode())}
+        )
+    )
+    caplog.clear()
+    with caplog.at_level(logging.WARNING):
+        other.fetch_usage()
+    assert "Internal error" in caplog.text
+    assert other.unavailable_services == []
 
 
 def test_the_denied_scope_code_is_matched_folded() -> None:

@@ -18,6 +18,9 @@ fixes can be pulled in:
   (upstream only did when nothing at all was billed), so a premise with billed
   water but electricity from an Open Electricity Market retailer keeps its
   electricity.
+- A service the account doesn't have (Eva EV charging, Frosty district cooling)
+  is asked again once a day instead of on every poll, and logged once (Eva) or
+  at debug (Frosty) instead of at warning each time.
 
 The Home Assistant glue lives one level up in ``sp_account_coordinator.py``,
 ``sp_account_sensor.py`` and ``config_flow.py``.

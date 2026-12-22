@@ -5,6 +5,11 @@ All notable changes to this integration, newest first. Each entry mirrors a
 is `custom_components/singapore/manifest.json` `version`. Keep this file in step with every
 release (see CLAUDE.md).
 
+## 0.24.2 (2026-12-22)
+- Fix: SP accounts without EV charging (Eva) or Tengah district cooling (Frosty) no longer log
+  two warnings on every 30-minute poll. A service the account doesn't have is asked again once a
+  day, and the diagnostics download lists it under `unavailable_services` (#92, fixes #87).
+
 ## 0.24.0 (2026-12-20)
 - New: `sensor.hawker_centres_nearest_closed_today` and `_tomorrow`, the distance from home to
   the nearest hawker centre or market NEA lists as closed that day (every centre island-wide,

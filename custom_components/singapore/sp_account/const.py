@@ -126,6 +126,14 @@ OAUTH_ERROR_REQUIRES_VERIFICATION = "requires_verification"
 # Eva answers a token that lacks the read scope with this code, in ``error``
 # or inside ``error_description``.
 SCOPE_NOT_FOUND = "scope_not_found"
+# The GraphQL error Frosty answers an account that isn't on district cooling.
+GRAPHQL_UNAUTHORIZED = "unauthorized"
+
+# Optional services an account may not have. Once refused, one is asked again
+# only after the recheck interval (or a reload), not on every poll.
+SERVICE_EVA = "eva"
+SERVICE_DISTRICT_COOLING = "district_cooling"
+SERVICE_RECHECK_SECONDS = 24 * 60 * 60
 
 # How an optional read reports that the thing it reads does not exist: no paired
 # FCU, no charge receipt yet. Any other error status on an optional read is a

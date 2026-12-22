@@ -74,6 +74,8 @@ def _sp_account_diagnostics(coordinator: SpAccountCoordinator) -> dict[str, Any]
             coordinator.last_success.isoformat() if coordinator.last_success else None
         ),
         "failed_reads": coordinator.client.read_failures,
+        # Refused because the account doesn't have them: expected, not failures.
+        "unavailable_services": coordinator.client.unavailable_services,
         "has_refresh_token": bool(stored.get(CONF_REFRESH_TOKEN)),
         "electricity_price_sgd_kwh": coordinator.electricity_price,
     }
