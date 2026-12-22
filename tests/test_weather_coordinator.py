@@ -1045,3 +1045,32 @@ def test_readings_use_v2_endpoints():
         u.startswith("https://api-open.data.gov.sg/v2/real-time/api/")
         for u in _READINGS_ENDPOINTS.values()
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("options", "expected"), [({}, 18.0), ({"api_key": "k"}, 4.0)])
+async def test_refresh_uses_the_api_keys_pace(datagov_time, options, expected):
+    """All 8 requests of a refresh carry the key and are paced for it (#90)."""
+    from custom_components.singapore.weather_coordinator import (
+        SingaporeWeatherCoordinator,
+    )
+
+    hass = MagicMock()
+    hass.data = {}
+    response = MagicMock(status=200)
+    response.json = AsyncMock(
+        return_value={"items": [{"forecasts": [{"area": "Bedok", "forecast": "Fair"}]}]}
+    )
+    session = MagicMock()
+    session.get = AsyncMock(return_value=response)
+    entry = MagicMock(options=options)
+    coordinator = SingaporeWeatherCoordinator(hass, entry)
+    coordinator.config_entry = entry
+    start = datagov_time["now"]
+    with patch(
+        "custom_components.singapore.weather_coordinator.async_get_clientsession",
+        return_value=session,
+    ):
+        await coordinator._async_update_data()
+    assert session.get.call_count == 8
+    assert datagov_time["now"] - start == expected

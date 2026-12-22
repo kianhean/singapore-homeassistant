@@ -9,6 +9,7 @@ import pytest
 
 from custom_components.singapore.datagov import (
     DEFAULT_RETRY_SECONDS,
+    KEY_BACKOFF_SECONDS,
     MAX_RETRIES,
     HostLimiter,
     data_gov_get,
@@ -18,6 +19,7 @@ from custom_components.singapore.datagov import (
 )
 
 V2 = "https://api-open.data.gov.sg/v2/real-time/api/psi"
+KEY = {"x-api-key": "k"}
 V1 = "https://api.data.gov.sg/v1/environment/rainfall"
 
 
@@ -124,6 +126,56 @@ async def test_startup_burst_stays_under_the_measured_limit(datagov_time):
         for _ in range(burst):
             await request()
     assert rejected == 0
+
+
+@pytest.mark.asyncio
+async def test_an_api_key_paces_faster(datagov_time):
+    """A weather refresh (8 requests) waits about 4 s with a key, not 18."""
+    waits = {}
+    for name, headers in (("none", None), ("empty", {}), ("key", KEY)):
+        hass, start = _hass(), datagov_time["now"]
+        for _ in range(8):
+            await limiter_for(hass, V2, headers).async_wait_turn()
+        waits[name] = datagov_time["now"] - start
+    assert waits == {"none": 18.0, "empty": 18.0, "key": 4.0}
+
+
+@pytest.mark.asyncio
+async def test_keyed_pace_stays_under_the_documented_limit(datagov_time):
+    """12 requests per 10 s with a development key, the lowest keyed tier."""
+    limiter = limiter_for(_hass(), V2, KEY)
+    starts = []
+    for i in range(60):
+        if i == 30:
+            datagov_time["now"] += 60  # idle, so a full burst is back
+        await limiter.async_wait_turn()
+        starts.append(datagov_time["now"])
+    assert max(sum(1 for t in starts if s <= t < s + 10.5) for s in starts) <= 12
+
+
+@pytest.mark.asyncio
+async def test_a_429_despite_the_key_returns_to_the_keyless_pace(datagov_time):
+    hass = _hass()
+    session = MagicMock()
+    session.get = MagicMock(side_effect=[_response(429), _response(200)])
+    async with data_gov_get(hass, session, V2, headers=KEY) as response:
+        assert response.status == 200
+
+    async def eight_requests():
+        datagov_time["now"] += 60
+        start = datagov_time["now"]
+        for _ in range(8):
+            await limiter_for(hass, V2, KEY).async_wait_turn()
+        return datagov_time["now"] - start
+
+    assert await eight_requests() == 18.0
+    datagov_time["now"] += KEY_BACKOFF_SECONDS
+    assert await eight_requests() == 4.0
+
+
+def test_a_key_does_not_pace_other_hosts():
+    limiter = limiter_for(_hass(), V1, KEY)
+    assert limiter._reserve() == 0 and limiter._reserve() == 0
 
 
 # -- 429 handling -------------------------------------------------------------

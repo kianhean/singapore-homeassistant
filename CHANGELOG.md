@@ -5,6 +5,11 @@ All notable changes to this integration, newest first. Each entry mirrors a
 is `custom_components/singapore/manifest.json` `version`. Keep this file in step with every
 release (see CLAUDE.md).
 
+## 0.24.3 (2026-12-22)
+- Fix: with a data.gov.sg API key, requests are paced to the higher limit the key allows, so
+  refreshing a weather entity on demand waits about 4 seconds instead of 18 (#93, fixes #90).
+- Docs: what `homeassistant.update_entity` on a weather entity waits for.
+
 ## 0.24.2 (2026-12-22)
 - Fix: SP accounts without EV charging (Eva) or Tengah district cooling (Frosty) no longer log
   two warnings on every 30-minute poll. A service the account doesn't have is asked again once a

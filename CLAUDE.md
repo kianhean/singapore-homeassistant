@@ -261,10 +261,14 @@ the body says "try again in 10 seconds". `api.data.gov.sg` (v1) didn't throttle 
 Every data.gov.sg request (including the CKAN `data.gov.sg/api/action` and v1 `api.data.gov.sg`
 hosts used by COE, hawker, carparks and taxis) goes through `data_gov_get(hass, session, url, **kwargs)` (an
 `async with` drop-in for `session.get`) or, in the weather coordinator, `_fetch_with_retry(...,
-limiter=limiter_for(hass, url))`. One `HostLimiter` per host lives in `hass.data`, shared by
+limiter=limiter_for(hass, url, headers))`. One `HostLimiter` per host lives in `hass.data`, shared by
 all coordinators:
 - `api-open` is paced: burst `_BURST` (2), then one per `_INTERVAL` (3 s), ≤5 per 10 s
   (GCRA: the slot is booked without awaiting, then one sleep). Other hosts aren't paced.
+- With an API key in the request's headers (`limiter_for(hass, url, headers)`): burst 6, then one
+  per 2 s, ≤11 per 10 s. The documented v2 limits are 6 / 12 (development key) / 30 (production
+  key) per 10 s, and the two kinds of key can't be told apart. A 429 despite the key drops the
+  host to the keyless pace for `KEY_BACKOFF_SECONDS` (1 h).
 - A 429 (any host) → `retry_seconds()` (Retry-After, else the body's "try again in N
   seconds", else 10 s, cap 60) → `pause()` the **whole host**, retry up to `MAX_RETRIES` (2);
   the last 429 goes back to the caller (transient: last-known data).
