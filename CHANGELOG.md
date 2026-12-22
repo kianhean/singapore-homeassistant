@@ -5,6 +5,11 @@ All notable changes to this integration, newest first. Each entry mirrors a
 is `custom_components/singapore/manifest.json` `version`. Keep this file in step with every
 release (see CLAUDE.md).
 
+## 0.24.3 (2026-12-22)
+- Fix: with a data.gov.sg API key, requests are paced to the higher limit the key allows, so
+  refreshing a weather entity on demand waits about 4 seconds instead of 18 (#93, fixes #90).
+- Docs: what `homeassistant.update_entity` on a weather entity waits for.
+
 ## 0.24.0 (2026-12-20)
 - New: `sensor.hawker_centres_nearest_closed_today` and `_tomorrow`, the distance from home to
   the nearest hawker centre or market NEA lists as closed that day (every centre island-wide,

@@ -172,8 +172,8 @@ Open **Settings → Devices & Services → Singapore → Configure** to change:
 - **School calendars:** which [MOE calendars](https://github.com/kianhean/singapore-homeassistant/blob/main/docs/entities.md#moe-school-calendar) to create (school holidays,
   school terms, national exams). All three are on by default.
 - **data.gov.sg API key** (optional): a free key from
-  [data.gov.sg](https://data.gov.sg) raises the rate limits, which means fewer HTTP 429
-  errors. It's sent only to data.gov.sg.
+  [data.gov.sg](https://data.gov.sg) raises the rate limits, which means faster refreshes and
+  fewer HTTP 429 errors. It's sent only to data.gov.sg.
 - **HDB carparks:** the carpark numbers to track, separated by commas (for example
   `BJ55, TM24`). The number is on the sign at the carpark entrance and in HDB's and
   data.gov.sg's carpark lists. Leave it empty to track the three carparks nearest your home
@@ -499,6 +499,11 @@ account uses the unofficial APIs behind the SP app, which SP can change without 
   other data.gov.sg integrations or scripts from the same network, they share that limit: a
   free API key, **Polling** → *Reduced*, or turning off unused sources gives more headroom
   (see [Options](#options)).
+- **"Update of weather… is taking over 10 seconds" in the log:** a weather refresh makes 8 paced
+  requests, about 18 seconds without an API key and 4 with one, longer if other sources are
+  refreshing too. Scheduled refreshes do this in the background, but
+  `homeassistant.update_entity` waits for it. Weather already refreshes every 10 minutes, so an
+  automation rarely needs to.
 - **"… has been failing for a day" repair:** a data source has returned data the integration
   can't read for 24 hours, which usually means the site or API changed. Check the
   [issues](https://github.com/kianhean/singapore-homeassistant/issues) and report it with the

@@ -189,7 +189,7 @@ class SingaporeWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
         try:
             # One shared limiter paces these with every other coordinator's
             # api-open.data.gov.sg requests (see datagov.py).
-            forecasts = limiter_for(self.hass, WEATHER_URL)
+            forecasts = limiter_for(self.hass, WEATHER_URL, headers)
             two_hr_resp, four_day_resp, day_resp = await asyncio.gather(
                 *(
                     _fetch_with_retry(
@@ -227,7 +227,9 @@ class SingaporeWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
                 session,
                 self._readings_sem,
                 headers,
-                limiter_for(self.hass, next(iter(_READINGS_ENDPOINTS.values()))),
+                limiter_for(
+                    self.hass, next(iter(_READINGS_ENDPOINTS.values())), headers
+                ),
                 home=_home_coords(self.hass),
             )
             return parsed
