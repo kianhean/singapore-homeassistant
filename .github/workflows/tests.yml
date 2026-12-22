@@ -64,7 +64,7 @@ jobs:
             python-version: "3.14"
             phcc: "pytest-homeassistant-custom-component==0.13.375"
             # The harness patches a function habluetooth 10 dropped, and doesn't
-            # cap the version itself. Drop this with the next "stable" bump.
+            # cap the version itself. Drop this once the harness supports 10.
             extra: "'habluetooth<10'"
             experimental: false
           # Newest release of the test harness, often an HA beta: an early
@@ -72,6 +72,7 @@ jobs:
           - name: "latest (incl. beta)"
             python-version: "3.14"
             phcc: "pytest-homeassistant-custom-component"
+            extra: "'habluetooth<10'"  # as above; drop once the harness supports 10
             experimental: true
 
     steps:
