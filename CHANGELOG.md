@@ -5,6 +5,11 @@ All notable changes to this integration, newest first. Each entry mirrors a
 is `custom_components/singapore/manifest.json` `version`. Keep this file in step with every
 release (see CLAUDE.md).
 
+## 0.24.2 (2026-12-22)
+- Fix: SP accounts without EV charging (Eva) or Tengah district cooling (Frosty) no longer log
+  two warnings on every 30-minute poll. A service the account doesn't have is asked again once a
+  day, and the diagnostics download lists it under `unavailable_services` (#92, fixes #87).
+
 ## 0.24.1 (2026-12-22)
 - Fix: no more Home Assistant deprecation warnings for `DeviceInfo['configuration_url']` (stops
   working in HA 2027.12), the `CONCENTRATION_*` unit constants (removed in 2027.8) and removing

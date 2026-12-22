@@ -676,6 +676,10 @@ headers) when touching this code.
   (`tests/sp_account/test_layering.py`). Its client is synchronous `urllib` and runs via
   `hass.async_add_executor_job`; this is the one deliberate exception to the aiohttp
   convention (rewriting a 2,000-line protocol client was not worth the risk).
+- Eva answers an account without EV charging with a 403 (`scope_not_found`), and Frosty answers
+  one outside Tengah with a GraphQL `Unauthorized`. The client then skips that service for
+  `SERVICE_RECHECK_SECONDS` (24 h, or until the entry reloads) and lists it in
+  `unavailable_services` (diagnostics). Frosty still warns if it had returned FCUs before.
 - Each e-account is a **config subentry** (`subentry_type = "sp_account"`) of the single
   `singapore` entry, offered by `async_get_supported_subentry_types`. Subentry data holds the
   username and Auth0 tokens, never the password.
