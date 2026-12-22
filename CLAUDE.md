@@ -404,7 +404,7 @@ stable (`0.13.375` → HA 2026.10.4, Python 3.14) and newest (non-blocking) harn
 
 ```bash
 uv venv --python 3.14 .venv-ha
-uv pip install --python .venv-ha/bin/python pytest-homeassistant-custom-component==0.13.375 "beautifulsoup4>=4.12.3" PyTurboJPEG
+uv pip install --python .venv-ha/bin/python pytest-homeassistant-custom-component==0.13.375 "beautifulsoup4>=4.12.3" PyTurboJPEG "habluetooth<10"
 .venv-ha/bin/python -m pytest tests_ha -v
 ```
 
