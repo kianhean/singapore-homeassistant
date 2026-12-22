@@ -244,7 +244,8 @@ Turning a source off removes its entities and devices on the reload: `async_remo
 translation_key)` and drops a service device once every source in `DEVICES[key].sources` is off
 (Weather is shared by weather + radar; NEA by dengue + lightning + UV + WBGT). Devices are looked up
 with `dr.async_entries_for_config_entry`: `async_get_device(identifiers=...)` is deprecated in
-2026.10 and its replacement doesn't exist in 2025.4. `async_remove_config_entry_device` lets
+2026.10 and its replacement doesn't exist in 2025.4; they are dropped with `async_remove_device`
+(`async_update_device(remove_config_entry_id=...)` ends in 2027.8). `async_remove_config_entry_device` lets
 the user delete any device that is no longer provided. **A new entity's translation key must be
 added to `ENTITY_SOURCES`** (`tests/test_entity.py` fails otherwise).
 
@@ -1075,6 +1076,12 @@ Both commands must exit cleanly — CI will fail otherwise.
   `strings.json`/`translations/en.json`. Unique IDs are unaffected by naming, so existing
   installs keep their entity IDs across the naming migration; new installs get
   device-prefixed IDs (see "Sensors" above).
+- Pass every `DeviceInfo` field to its constructor: it is a TypedDict up to HA 2026.10 and a
+  dataclass from 2026.11, so neither `info["x"] = ...` nor `info.x = ...` works on both.
+- When HA deprecates an API, keep the minimum version (2025.4) working too: `sensor.py` takes
+  the µg/m³ and mg/m³ units from `UnitOfDensity` (HA 2026.7+) and else from the old constants.
+  `tests_ha/conftest.py` (`no_deprecated_ha_apis`) fails any test during which HA logs a
+  deprecated use by this integration.
 - Coordinator `_async_update_data()` exception handling: only catch `(aiohttp.ClientError,
   TimeoutError)` and an explicit `UpdateFailed` raised for a bad HTTP status — those fall back
   to last-known data with a warning (transient network resilience). Do **not** catch bare

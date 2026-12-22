@@ -383,9 +383,9 @@ def async_remove_stale(
         device_registry, entry.entry_id
     ):
         if device_entry.identifiers & stale_devices:
-            device_registry.async_update_device(
-                device_entry.id, remove_config_entry_id=entry.entry_id
-            )
+            # Service devices belong to this entry alone, so remove them outright;
+            # async_update_device(remove_config_entry_id=...) ends in 2027.8.
+            device_registry.async_remove_device(device_entry.id)
 
 
 async def async_remove_config_entry_device(

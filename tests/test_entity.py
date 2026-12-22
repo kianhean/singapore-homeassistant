@@ -183,6 +183,11 @@ def test_device_info_shape():
     assert info["configuration_url"] == "https://www.nea.gov.sg"
 
 
+def test_device_info_for_every_device():
+    for key, spec in DEVICES.items():
+        assert device_info("entry1", key)["configuration_url"] == spec.configuration_url
+
+
 def test_entity_source_unknown_keys():
     assert entity_source("sensor", None) is None
     assert entity_source("sensor", "sp_electricity") is None
@@ -225,10 +230,10 @@ def _run_cleanup(enabled, entries, devices, options=None):
         async_remove_stale(MagicMock(), entry, enabled)
     removed = [c.args[0] for c in entity_registry.async_remove.call_args_list]
     removed_devices = [
-        c.args[0] for c in device_registry.async_update_device.call_args_list
+        c.args[0] for c in device_registry.async_remove_device.call_args_list
     ]
-    for call in device_registry.async_update_device.call_args_list:
-        assert call.kwargs == {"remove_config_entry_id": "entry1"}
+    # async_update_device(remove_config_entry_id=...) stops working in HA 2027.8.
+    device_registry.async_update_device.assert_not_called()
     return removed, removed_devices
 
 

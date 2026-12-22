@@ -386,8 +386,11 @@ PERCENTAGE = "%"
 DEGREE = "°"
 ATTR_LATITUDE = "latitude"
 ATTR_LONGITUDE = "longitude"
-CONCENTRATION_MICROGRAMS_PER_CUBIC_METER = "µg/m³"
-CONCENTRATION_MILLIGRAMS_PER_CUBIC_METER = "mg/m³"
+
+
+class UnitOfDensity:
+    MICROGRAMS_PER_CUBIC_METER = "μg/m³"
+    MILLIGRAMS_PER_CUBIC_METER = "mg/m³"
 
 
 class Forecast(dict):
@@ -413,8 +416,14 @@ class CalendarEvent(dict):
 
 
 class DeviceInfo(dict):
+    """Only the constructor works on every supported HA: a TypedDict up to
+    2026.10 (no attributes), a dataclass from 2026.11 (no item assignment)."""
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
+
+    def __setitem__(self, key, value):
+        raise TypeError("pass DeviceInfo fields to the constructor")
 
 
 class DeviceEntryType:
@@ -471,8 +480,8 @@ _HA_MODULES: dict[str, ModuleType] = {
         DEGREE=DEGREE,
         ATTR_LATITUDE=ATTR_LATITUDE,
         ATTR_LONGITUDE=ATTR_LONGITUDE,
-        CONCENTRATION_MICROGRAMS_PER_CUBIC_METER=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
-        CONCENTRATION_MILLIGRAMS_PER_CUBIC_METER=CONCENTRATION_MILLIGRAMS_PER_CUBIC_METER,
+        # Not the CONCENTRATION_* constants these replaced (gone in HA 2027.8).
+        UnitOfDensity=UnitOfDensity,
     ),
     "homeassistant.exceptions": _mod(
         "homeassistant.exceptions", ConfigEntryNotReady=ConfigEntryNotReady
