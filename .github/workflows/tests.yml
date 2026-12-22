@@ -63,12 +63,16 @@ jobs:
           - name: "2026.10.4 (stable)"
             python-version: "3.14"
             phcc: "pytest-homeassistant-custom-component==0.13.375"
+            # The harness patches a function habluetooth 10 dropped, and doesn't
+            # cap the version itself. Drop this once the harness supports 10.
+            extra: "'habluetooth<10'"
             experimental: false
           # Newest release of the test harness, often an HA beta: an early
           # warning for upcoming breakage that does not block merges.
           - name: "latest (incl. beta)"
             python-version: "3.14"
             phcc: "pytest-homeassistant-custom-component"
+            extra: "'habluetooth<10'"  # as above; drop once the harness supports 10
             experimental: true
 
     steps:
@@ -82,7 +86,7 @@ jobs:
 
       - name: Install Home Assistant test harness
         # PyTurboJPEG: required by HA's camera component (auto-installed in real HA).
-        run: pip install "${{ matrix.phcc }}" "beautifulsoup4>=4.12.3" PyTurboJPEG
+        run: pip install "${{ matrix.phcc }}" "beautifulsoup4>=4.12.3" PyTurboJPEG ${{ matrix.extra }}
 
       - name: Show Home Assistant version
         run: python -c "from homeassistant.const import __version__; print(__version__)"
