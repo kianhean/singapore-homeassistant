@@ -625,6 +625,27 @@ def no_datagov_waits(monkeypatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def no_deprecated_ha_apis(caplog: pytest.LogCaptureFixture) -> Iterator[None]:
+    """Fail a test during which Home Assistant reported a deprecated use by us.
+
+    HA logs these (``helpers.frame`` / ``helpers.deprecation``) months before it
+    drops the API, naming the integration, so CI says so before a user has to.
+    """
+    yield
+    reports = [
+        message
+        for when in ("setup", "call")
+        for record in caplog.get_records(when)
+        if re.search(
+            r"integration 'singapore'|was (used|called) from singapore",
+            message := record.getMessage(),
+        )
+        and re.search(r"deprecated|will stop working|will be removed", message)
+    ]
+    assert not reports, "\n".join(reports)
+
+
+@pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Allow Home Assistant to load custom_components/singapore."""
     return

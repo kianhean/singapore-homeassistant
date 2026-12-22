@@ -15,8 +15,6 @@ from homeassistant.components.sensor import (
 from homeassistant.const import (
     ATTR_LATITUDE,
     ATTR_LONGITUDE,
-    CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
-    CONCENTRATION_MILLIGRAMS_PER_CUBIC_METER,
     DEGREE,
     PERCENTAGE,
     UV_INDEX,
@@ -120,6 +118,19 @@ UNIT_WIND_SPEED = UnitOfSpeed.KILOMETERS_PER_HOUR
 UNIT_WIND_BEARING = DEGREE
 UNIT_RAINFALL = UnitOfPrecipitationDepth.MILLIMETERS
 
+try:
+    from homeassistant.const import UnitOfDensity
+except ImportError:  # Home Assistant before 2026.7
+    from homeassistant.const import (
+        CONCENTRATION_MICROGRAMS_PER_CUBIC_METER as UNIT_MICROGRAMS,
+    )
+    from homeassistant.const import (
+        CONCENTRATION_MILLIGRAMS_PER_CUBIC_METER as UNIT_MILLIGRAMS,
+    )
+else:  # the constants above are deprecated from 2026.8 and removed in 2027.8
+    UNIT_MICROGRAMS = UnitOfDensity.MICROGRAMS_PER_CUBIC_METER
+    UNIT_MILLIGRAMS = UnitOfDensity.MILLIGRAMS_PER_CUBIC_METER
+
 TRAIN_STATUS_OPTIONS = ["normal", "planned", "disruption"]
 
 # (reading key, translation key, device class, unit) for pollutant sensors.
@@ -128,44 +139,44 @@ PSI_POLLUTANT_SENSORS: tuple[tuple[str, str, str | None, str], ...] = (
         "pm25_twenty_four_hourly",
         "pm25",
         SensorDeviceClass.PM25,
-        CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        UNIT_MICROGRAMS,
     ),
     (
         PM25_ONE_HOUR_KEY,
         "pm25_one_hour",
         SensorDeviceClass.PM25,
-        CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        UNIT_MICROGRAMS,
     ),
     (
         "pm10_twenty_four_hourly",
         "pm10",
         SensorDeviceClass.PM10,
-        CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        UNIT_MICROGRAMS,
     ),
     (
         "o3_eight_hour_max",
         "ozone",
         SensorDeviceClass.OZONE,
-        CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        UNIT_MICROGRAMS,
     ),
     (
         "no2_one_hour_max",
         "nitrogen_dioxide",
         SensorDeviceClass.NITROGEN_DIOXIDE,
-        CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        UNIT_MICROGRAMS,
     ),
     (
         "so2_twenty_four_hourly",
         "sulphur_dioxide",
         SensorDeviceClass.SULPHUR_DIOXIDE,
-        CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        UNIT_MICROGRAMS,
     ),
     # HA's CO device class only accepts ppm on older releases, so no device class.
     (
         "co_eight_hour_max",
         "carbon_monoxide",
         None,
-        CONCENTRATION_MILLIGRAMS_PER_CUBIC_METER,
+        UNIT_MILLIGRAMS,
     ),
 )
 
